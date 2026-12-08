@@ -1,0 +1,201 @@
+import React, { Suspense, lazy, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { HelpCircle, MapPin, Send } from 'lucide-react';
+import { PublicNavbar } from '@/components/navigation/PublicNavbar';
+import { PublicFooter } from '@/components/navigation/PublicFooter';
+import { NextPageBanner } from '@/components/navigation/NextPageBanner';
+import { StatusBanner } from '@/components/common/StatusBanner';
+import { MagneticButton } from '@/components/animations/MagneticButton';
+import { authService } from '@/services/authService';
+
+const OneDayWorld = lazy(() => import('@/components/3d/OneDayWorld'));
+
+export const Contact: React.FC = () => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [planeSent, setPlaneSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setPlaneSent(false);
+
+    if (name.trim().length < 2 || !email.includes('@') || subject.trim().length < 2 || message.trim().length < 5) {
+      setError('Please complete all fields with a valid email address and message.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await authService.submitContact({
+        name: name.trim(),
+        email: email.trim(),
+        subject: subject.trim(),
+        message: message.trim(),
+      });
+      setPlaneSent(true);
+      setSuccess(res.message);
+      setName('');
+      setEmail('');
+      setSubject('');
+      setMessage('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send message right now.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      <PublicNavbar />
+
+      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.22 }}>
+        <Suspense fallback={null}>
+          <OneDayWorld mode="contact" />
+        </Suspense>
+      </div>
+
+      <main style={{ flex: 1, paddingTop: '6.5rem', paddingBottom: '2rem', position: 'relative', zIndex: 2 }}>
+        <div className="container">
+          <div className="grid-2" style={{ gap: '3rem', alignItems: 'start' }}>
+            <div>
+              <span className="eyebrow">Contact</span>
+              <h1 className="h-1" style={{ margin: '0.4rem 0 1rem' }}>Let's talk.</h1>
+              <p className="text-lead" style={{ marginBottom: '2rem' }}>
+                Send a message using the form and it will be saved directly to our backend support
+                inbox. Looking for quick answers first?
+              </p>
+
+              <div style={{ display: 'grid', gap: '1rem' }}>
+                <div className="card" style={{ padding: '1.25rem', display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+                  <HelpCircle size={20} style={{ color: 'var(--color-accent)', flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <div style={{ fontWeight: 500, marginBottom: '0.25rem' }}>Questions about features & 2FA?</div>
+                    <p className="text-muted" style={{ margin: '0 0 0.6rem', fontSize: '0.85rem' }}>
+                      Read how AI day-wise scheduling, OCR capture, and Google Authenticator setup work.
+                    </p>
+                    <Link to="/features" style={{ color: 'var(--color-accent)', fontSize: '0.85rem', fontWeight: 500 }}>
+                      View Features & FAQ →
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="card" style={{ padding: '1.25rem', display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+                  <MapPin size={20} style={{ color: 'var(--color-accent)', flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <div style={{ fontWeight: 500, marginBottom: '0.25rem' }}>Looking for destination ideas?</div>
+                    <p className="text-muted" style={{ margin: '0 0 0.6rem', fontSize: '0.85rem' }}>
+                      Browse destinations across mountains, beaches, heritage cities, and nature.
+                    </p>
+                    <Link to="/explore" style={{ color: 'var(--color-accent)', fontSize: '0.85rem', fontWeight: 500 }}>
+                      Explore Destinations →
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: '2rem', boxShadow: 'var(--shadow-md)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                <h2 className="h-3" style={{ margin: 0 }}>Send a message</h2>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: 'inline-flex',
+                    color: 'var(--color-accent)',
+                    transform: planeSent ? 'translate3d(28px, -18px, 0) scale(1.15)' : 'translate3d(0,0,0)',
+                    opacity: planeSent ? 0 : 1,
+                    transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease',
+                  }}
+                >
+                  <Send size={20} />
+                </span>
+              </div>
+
+              <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '1rem' }} noValidate>
+                {error && <StatusBanner variant="error">{error}</StatusBanner>}
+                {success && <StatusBanner variant="success">{success}</StatusBanner>}
+
+                <div className="field-group">
+                  <label className="field-label" htmlFor="contact-name">Full name</label>
+                  <input
+                    id="contact-name"
+                    className="input"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your name"
+                    required
+                  />
+                </div>
+
+                <div className="field-group">
+                  <label className="field-label" htmlFor="contact-email">Email address</label>
+                  <input
+                    id="contact-email"
+                    type="email"
+                    className="input"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.in"
+                    required
+                  />
+                </div>
+
+                <div className="field-group">
+                  <label className="field-label" htmlFor="contact-subject">Subject</label>
+                  <input
+                    id="contact-subject"
+                    className="input"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="How can we help?"
+                    required
+                  />
+                </div>
+
+                <div className="field-group">
+                  <label className="field-label" htmlFor="contact-message">Message</label>
+                  <textarea
+                    id="contact-message"
+                    className="textarea"
+                    rows={4}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="Write your message..."
+                    required
+                  />
+                </div>
+
+                <MagneticButton
+                  type="submit"
+                  className="btn btn-pill-glow"
+                  disabled={loading}
+                  style={{ width: '100%' }}
+                >
+                  {loading ? 'Sending...' : 'Send message'}
+                </MagneticButton>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <NextPageBanner
+          eyebrow="Final Step"
+          title="Ready to start your itinerary?"
+          description="Create your account and turn your saved places into a day-by-day plan."
+          to="/register"
+          ctaLabel="Sign up"
+        />
+      </main>
+
+      <PublicFooter />
+    </div>
+  );
+};
