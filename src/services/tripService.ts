@@ -4,7 +4,6 @@ import {
   LocationSearchItem,
   NearbySearchResponse,
   NotificationItem,
-  OcrExtractedCandidate,
   Place,
   PlaceCategory,
   Trip,
@@ -79,18 +78,6 @@ export const tripService = {
   removePlace(tripId: number, placeId: number): Promise<void> {
     return apiRequest<void>(`/trips/${tripId}/places/${placeId}`, {
       method: 'DELETE',
-    });
-  },
-
-  extractPlacesFromScreenshot(
-    tripId: number,
-    file: File
-  ): Promise<{ engine: string; candidates: OcrExtractedCandidate[]; raw_text_lines: string[] }> {
-    const formData = new FormData();
-    formData.append('file', file);
-    return apiRequest(`/trips/${tripId}/places/ocr-extract`, {
-      method: 'POST',
-      body: formData,
     });
   },
 

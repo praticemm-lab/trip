@@ -107,26 +107,3 @@ def test_full_registration_totp_setup_and_mandatory_2fa_login():
     )
     assert rec_login.status_code == 200
     assert rec_login.json()["access_token"]
-
-    # 7. Forgot password -> Reset password -> Login with new password
-    fp = client.post("/api/v1/auth/forgot-password", json={"email": "aarav@raahi.in"})
-    assert fp.status_code == 200
-    dev_token = fp.json().get("dev_reset_token")
-    assert dev_token
-
-    rp = client.post(
-        "/api/v1/auth/reset-password",
-        json={
-            "token": dev_token,
-            "new_password": "NewPassword@2026",
-            "confirm_password": "NewPassword@2026",
-        },
-    )
-    assert rp.status_code == 200
-
-    login_new = client.post(
-        "/api/v1/auth/login",
-        json={"email": "aarav@raahi.in", "password": "NewPassword@2026", "country_code": "IN"},
-    )
-    assert login_new.status_code == 200
-    assert login_new.json()["requires_2fa"] is True

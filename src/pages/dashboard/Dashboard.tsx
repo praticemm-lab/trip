@@ -65,7 +65,7 @@ export const Dashboard: React.FC = () => {
           }}
         >
           <div>
-            <span className="eyebrow">Traveller Workspace · IST (Asia/Kolkata)</span>
+            <span className="eyebrow">Traveller Workspace</span>
             <h1 className="h-1" style={{ margin: '0.35rem 0 0.25rem' }}>
               Welcome back, {user?.full_name?.split(' ')[0] || 'Traveller'}
             </h1>

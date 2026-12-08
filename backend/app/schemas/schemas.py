@@ -37,11 +37,6 @@ class LoginRequest(BaseModel):
     country_code: str = Field(default="IN", max_length=8)
 
 
-class GoogleLoginRequest(BaseModel):
-    id_token: str = Field(min_length=10)
-    country_code: str = Field(default="IN", max_length=8)
-
-
 class LoginChallengeResponse(BaseModel):
     requires_2fa: bool
     challenge_token: Optional[str] = None
@@ -95,16 +90,6 @@ class TwoFactorResetRequest(BaseModel):
 class TwoFactorStatusResponse(BaseModel):
     totp_enabled: bool
     recovery_codes_remaining: int
-
-
-class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
-
-
-class ResetPasswordRequest(BaseModel):
-    token: str = Field(min_length=16, max_length=256)
-    new_password: str = Field(min_length=8, max_length=128)
-    confirm_password: str = Field(min_length=8, max_length=128)
 
 
 class UpdateProfileRequest(BaseModel):
@@ -252,22 +237,6 @@ class NotificationOut(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
-
-
-class OcrCandidateOut(BaseModel):
-    name: str
-    category: Literal["Landmark", "Food", "Museum", "Nature", "Market"]
-    confidence: float
-    raw_line: str
-    verified_address: Optional[str] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-
-
-class OcrExtractResponse(BaseModel):
-    engine: str
-    candidates: list[OcrCandidateOut]
-    raw_text_lines: list[str]
 
 
 class ContactRequest(BaseModel):

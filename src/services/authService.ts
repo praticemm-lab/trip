@@ -51,21 +51,6 @@ export const authService = {
     );
   },
 
-  getGoogleConfig(): Promise<{ enabled: boolean; client_id: string | null }> {
-    return apiRequest('/auth/google-config', { method: 'GET' }, false);
-  },
-
-  googleLogin(idToken: string): Promise<LoginResult> {
-    return apiRequest<LoginResult>(
-      '/auth/google',
-      {
-        method: 'POST',
-        body: JSON.stringify({ id_token: idToken, country_code: 'IN' }),
-      },
-      false
-    );
-  },
-
   me(): Promise<User> {
     return apiRequest<User>('/auth/me');
   },

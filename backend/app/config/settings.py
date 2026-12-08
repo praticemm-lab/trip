@@ -26,9 +26,7 @@ class Settings(BaseSettings):
     # External integrations
     GEMINI_API_KEY: str = ""
     GOOGLE_MAPS_API_KEY: str = ""
-    GOOGLE_CLIENT_ID: str = ""
     NOMINATIM_USER_AGENT: str = "RAAHI-SmartTripPlanner/1.0"
-    ENABLE_PADDLEOCR: bool = True
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 

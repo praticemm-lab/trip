@@ -94,16 +94,6 @@ export interface NotificationItem {
   created_at: string;
 }
 
-export interface OcrExtractedCandidate {
-  name: string;
-  category: PlaceCategory;
-  confidence: number;
-  raw_line: string;
-  verified_address?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-}
-
 export interface LocationSearchItem {
   name: string;
   display_name: string;

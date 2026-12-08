@@ -36,7 +36,7 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     expect(screen.getByLabelText(/Confirm password/i)).toBeInTheDocument();
   });
 
-  it('renders Login page with Google button, email, password and no Forgot password', () => {
+  it('renders Login page with email, password and no Forgot password or Google button', () => {
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -45,7 +45,7 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
       </MemoryRouter>
     );
     expect(screen.getByText(/Sign in to RAAHI/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Continue with Google/i })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Email address/i)).toBeInTheDocument();
     expect(screen.queryByText(/Forgot password/i)).not.toBeInTheDocument();
   });

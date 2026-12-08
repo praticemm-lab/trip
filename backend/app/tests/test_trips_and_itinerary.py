@@ -1,6 +1,4 @@
-import io
 import os
-from PIL import Image, ImageDraw
 from fastapi.testclient import TestClient
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_raahi_trips.db"
@@ -107,23 +105,7 @@ def test_trip_dates_trimming_ocr_and_delete():
     )
     assert dup.status_code == 409
 
-    # 5. Real RapidOCR extraction on an image with drawn text
-    img = Image.new("RGB", (480, 180), color=(255, 255, 255))
-    draw = ImageDraw.Draw(img)
-    draw.text((24, 30), "Hawa Mahal", fill=(20, 20, 20))
-    draw.text((24, 90), "Johari Bazaar", fill=(20, 20, 20))
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    buf.seek(0)
-    ocr_res = client.post(
-        f"/api/v1/trips/{trip_id}/places/ocr-extract",
-        files={"file": ("travel_notes.png", buf, "image/png")},
-        headers=headers,
-    )
-    assert ocr_res.status_code == 200
-    assert "RapidOCR" in ocr_res.json()["engine"]
-
-    # 6. Generate 4-day itinerary
+    # 5. Generate 4-day itinerary
     gen = client.post(f"/api/v1/trips/{trip_id}/itinerary/generate", headers=headers)
     assert gen.status_code == 200
     assert len(gen.json()) == 4

@@ -1,13 +1,11 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ChevronDown,
   FolderKanban,
   IndianRupee,
   MapPin,
-  ScanText,
-  SlidersHorizontal,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { PublicNavbar } from '@/components/navigation/PublicNavbar';
@@ -22,88 +20,67 @@ const OneDayWorld = lazy(() => import('@/components/3d/OneDayWorld'));
 const FEATURE_SECTIONS = [
   {
     icon: Sparkles,
-    eyebrow: 'AI Day-Wise Itinerary',
-    title: 'Structured daily plans from your confirmed places',
+    title: 'Day-wise itinerary',
     description:
-      'Instead of pushing generic tourist checklists, RAAHI takes the exact places you confirmed and arranges them across your travel days. It balances geographic proximity and category variety, and falls back cleanly to deterministic proximity scheduling if the AI quota is reached.',
+      'Generate a structured plan with morning, afternoon, and evening slots tailored to your selected destination, days, and interests.',
     cta: 'Try it',
     to: '/register',
-    visualTitle: 'Day 1 → Day 3 Sequencing',
-    visualMeta: 'Gemini AI + Proximity Engine',
-  },
-  {
-    icon: SlidersHorizontal,
-    eyebrow: 'Personal Preferences',
-    title: 'Tailored to your dates, pace, and interests',
-    description:
-      'Choose your start and end dates to calculate trip duration automatically, then add preferences such as heritage forts, local food, or relaxed mornings. Every generated itinerary stays fully editable with drag-and-drop reordering and day switching.',
-    cta: 'View destinations',
-    to: '/explore',
-    visualTitle: 'Start / End Date Sync',
-    visualMeta: 'Auto-trims excess days',
+    meta: 'Morning · Afternoon · Evening',
   },
   {
     icon: IndianRupee,
-    eyebrow: 'Budget View',
-    title: 'Clear INR trip budgets alongside your schedule',
+    title: 'Cost estimate',
     description:
-      'Set an estimated INR budget when creating a trip and review destination estimates while exploring. Your budget stays attached to your trip overview so every plan stays grounded.',
+      'Review an instant INR cost breakdown across stay, food, local transport, travel mode, and entry fees before locking your plan.',
     cta: 'Try it',
     to: '/register',
-    visualTitle: 'INR Budget Tracking',
-    visualMeta: 'Stored per trip',
-  },
-  {
-    icon: ScanText,
-    eyebrow: 'Screenshot OCR Capture',
-    title: 'Turn saved travel screenshots into map-verified places',
-    description:
-      'Upload PNG, JPG, or WEBP screenshots of travel posts or notes. RapidOCR extracts candidate place names so you can edit them, check map verification, and confirm them without disturbing your map view.',
-    cta: 'Try it',
-    to: '/register',
-    visualTitle: 'RapidOCR Extraction',
-    visualMeta: 'Edit & verify before adding',
+    meta: 'Stay · Food · Transport · Entry',
   },
   {
     icon: MapPin,
-    eyebrow: 'OpenStreetMap & Nearby Search',
-    title: 'Verified coordinates and real Haversine distances',
+    title: 'Nearby places',
     description:
-      'Inspect every trip stop on an interactive Leaflet OpenStreetMap with colour-coded daily routes. Discover genuinely nearby landmarks, restaurants, museums, and parks sorted closest-first from your location or a searched city.',
-    cta: 'View destinations',
+      'Search attractions, food, hotels, hospitals, ATMs, and fuel around your current location or any Indian city sorted by real distance.',
+    cta: 'Explore places',
     to: '/explore',
-    visualTitle: 'Interactive Map Pins',
-    visualMeta: 'Sorted by real km distance',
+    meta: 'Real distance sorting',
   },
   {
     icon: FolderKanban,
-    eyebrow: 'Saved Trips & Security',
-    title: 'Manage upcoming, draft, and completed trips safely',
+    title: 'Saved trips',
     description:
-      'Access all your saved trips from a central dashboard, edit dates or titles, and delete trips permanently with confirmation. Accounts are protected with bcrypt password hashing and Google Authenticator TOTP two-factor authentication.',
+      'Keep all your upcoming, draft, and completed trips in one dashboard—edit places, regenerate schedules, or delete trips anytime.',
     cta: 'Try it',
     to: '/register',
-    visualTitle: 'Dashboard + TOTP 2FA',
-    visualMeta: 'Encrypted secrets & recovery codes',
+    meta: 'Edit · Regenerate · Delete',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Secure 2FA login',
+    description:
+      'Protect your account with Google Authenticator 6-digit verification codes and single-use backup codes.',
+    cta: 'Get started',
+    to: '/register',
+    meta: 'TOTP 2FA + Backup Codes',
   },
 ];
 
 const FAQS = [
   {
-    q: 'How does RAAHI build my day-wise itinerary?',
-    a: 'You create a trip with your destination and dates, add places manually, from Nearby Places, or via screenshot OCR, and click Generate Itinerary. Gemini AI (with a deterministic proximity fallback) arranges your confirmed stops into day-wise cards.',
+    q: 'How is the cost calculated?',
+    a: 'From stay, food, transport and entry fees. It is an estimate, not a booking price.',
   },
   {
-    q: 'Can I edit the itinerary after it is generated?',
-    a: 'Yes. On the Itinerary View page you can drag and drop stops, move places between days, remove items, and save or discard changes with an unsaved-changes indicator.',
+    q: 'How do I log in?',
+    a: 'With your username, password and a Google Authenticator code.',
   },
   {
-    q: 'What happens if I reduce my trip dates or number of days?',
-    a: 'Updating start or end dates recalculates your trip duration automatically and trims any excess itinerary days beyond the new duration.',
+    q: 'What if I lose my phone?',
+    a: 'Use one of your backup codes.',
   },
   {
-    q: 'How does Google Authenticator 2FA work?',
-    a: 'During sign-up you scan a QR code in Google Authenticator and verify a 6-digit code to activate 2FA and receive one-time recovery codes. Subsequent email/password logins require a 6-digit code before opening the dashboard.',
+    q: 'Can I change my plan?',
+    a: 'Yes, you can edit, regenerate or delete it.',
   },
 ];
 
@@ -115,41 +92,34 @@ export const Features: React.FC = () => {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <PublicNavbar />
 
-      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.22 }}>
+      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.45 }}>
         <Suspense fallback={null}>
-          <OneDayWorld mode="features" />
+          <OneDayWorld />
         </Suspense>
       </div>
 
       <main style={{ flex: 1, paddingTop: '6.5rem', paddingBottom: '2rem', position: 'relative', zIndex: 2 }}>
         <div className="container">
-          <div style={{ maxWidth: '680px', marginBottom: '3.5rem' }}>
+          <div style={{ maxWidth: '680px', marginBottom: '3.25rem' }}>
             <span className="eyebrow">Features</span>
             <h1 className="h-1" style={{ margin: '0.4rem 0 0.875rem' }}>
               Everything your trip needs.
             </h1>
             <p className="text-lead" style={{ margin: 0 }}>
-              Every tool in RAAHI is built around moving cleanly from scattered ideas to a saved,
-              editable day-wise route.
+              Built for clear day-wise planning, transparent cost estimates, and reliable account security.
             </p>
           </div>
 
-          {/* Alternating Left / Right Sections */}
-          <div style={{ display: 'grid', gap: '3rem', marginBottom: '4.5rem' }}>
+          <div style={{ display: 'grid', gap: '2.5rem', marginBottom: '4rem' }}>
             {FEATURE_SECTIONS.map((feat, idx) => {
               const Icon = feat.icon;
               const isReversed = idx % 2 === 1;
               const targetTo = feat.to === '/register' && user ? '/trips/new' : feat.to;
 
               return (
-                <div
-                  key={feat.eyebrow}
-                  className="grid-2"
-                  style={{ gap: '2.5rem', alignItems: 'center' }}
-                >
+                <div key={feat.title} className="grid-2" style={{ gap: '2rem', alignItems: 'center' }}>
                   <div style={{ order: isReversed ? 2 : 1 }}>
-                    <span className="eyebrow">{feat.eyebrow}</span>
-                    <h2 className="h-2" style={{ margin: '0.4rem 0 0.75rem' }}>{feat.title}</h2>
+                    <h2 className="h-2" style={{ margin: '0 0 0.65rem' }}>{feat.title}</h2>
                     <p className="text-body" style={{ color: 'var(--color-text-secondary)', marginBottom: '1.25rem' }}>
                       {feat.description}
                     </p>
@@ -163,9 +133,7 @@ export const Features: React.FC = () => {
                     <TiltCard
                       className="card"
                       style={{
-                        padding: '2rem',
-                        backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                        backdropFilter: 'blur(8px)',
+                        padding: '1.85rem',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '1.25rem',
@@ -173,8 +141,8 @@ export const Features: React.FC = () => {
                     >
                       <div
                         style={{
-                          width: '56px',
-                          height: '56px',
+                          width: '52px',
+                          height: '52px',
                           borderRadius: 'var(--radius-lg)',
                           backgroundColor: 'var(--color-accent-tint)',
                           color: 'var(--color-accent)',
@@ -184,12 +152,12 @@ export const Features: React.FC = () => {
                           flexShrink: 0,
                         }}
                       >
-                        <Icon size={26} />
+                        <Icon size={24} />
                       </div>
                       <div>
-                        <div className="h-3" style={{ marginBottom: '0.25rem' }}>{feat.visualTitle}</div>
+                        <div className="h-3" style={{ marginBottom: '0.25rem' }}>{feat.title}</div>
                         <div className="text-mono" style={{ color: 'var(--color-accent)', fontSize: '0.8rem' }}>
-                          {feat.visualMeta}
+                          {feat.meta}
                         </div>
                       </div>
                     </TiltCard>
@@ -198,25 +166,6 @@ export const Features: React.FC = () => {
               );
             })}
           </div>
-
-          {/* Three-step flow */}
-          <section className="card" style={{ padding: '2.25rem', marginBottom: '4rem' }}>
-            <span className="eyebrow">Three-Step Flow</span>
-            <h2 className="h-2" style={{ margin: '0.35rem 0 1.5rem' }}>How a trip is built</h2>
-            <div className="grid-3">
-              {[
-                { step: '01', title: 'Choose destination & dates', desc: 'Create your trip with destination, start/end dates, and INR budget.' },
-                { step: '02', title: 'Add & verify places', desc: 'Type places, pick nearby spots, or extract candidates from screenshots.' },
-                { step: '03', title: 'Generate & refine', desc: 'Review your day-wise schedule, reorder stops, and save to your dashboard.' },
-              ].map((s) => (
-                <div key={s.step} style={{ padding: '1.25rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg)' }}>
-                  <span className="text-mono" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>Step {s.step}</span>
-                  <h3 className="h-3" style={{ margin: '0.35rem 0 0.4rem' }}>{s.title}</h3>
-                  <p className="text-muted" style={{ margin: 0 }}>{s.desc}</p>
-                </div>
-              ))}
-            </div>
-          </section>
 
           {/* FAQ Accordion */}
           <section style={{ maxWidth: '820px', margin: '0 auto 2rem' }}>
@@ -266,20 +215,15 @@ export const Features: React.FC = () => {
                 );
               })}
             </div>
-            <div style={{ marginTop: '1.5rem' }}>
-              <Link to="/explore" className="btn btn-secondary btn-sm" style={{ borderRadius: '9999px' }}>
-                Browse destinations
-              </Link>
-            </div>
           </section>
         </div>
 
         <NextPageBanner
-          eyebrow="Next in the Journey"
-          title="About RAAHI"
-          description="Learn why we built a calm, structured trip planner and how the itinerary engine works."
+          eyebrow="Next Page"
+          title="Making trip planning simple"
+          description="Read about the problem we solve, our approach, and what we value."
           to="/about"
-          ctaLabel="Read About Us"
+          ctaLabel="Go to About Us"
         />
       </main>
 

@@ -6,23 +6,18 @@ import { MagneticButton } from '@/components/animations/MagneticButton';
 import { ScrollProgressBar } from '@/components/animations/ScrollProgressBar';
 import { useAuth } from '@/features/auth/AuthContext';
 
-interface PublicNavbarProps {
-  transparentAtTop?: boolean;
-}
-
-export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparentAtTop = false }) => {
+export const PublicNavbar: React.FC = () => {
   const { user } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => setScrolled(window.scrollY > 20);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const isTransparent = transparentAtTop && !scrolled;
   const startPlanningTo = user ? '/trips/new' : '/register';
 
   const navItems = [
@@ -44,11 +39,11 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparentAtTop = f
           left: 0,
           right: 0,
           zIndex: 50,
-          backgroundColor: isTransparent ? 'transparent' : 'rgba(250, 249, 246, 0.9)',
-          backdropFilter: isTransparent ? 'none' : 'blur(12px)',
-          borderBottom: isTransparent ? '1px solid transparent' : '1px solid var(--color-border)',
+          backgroundColor: scrolled ? 'rgba(250, 249, 246, 0.92)' : 'rgba(250, 249, 246, 0.72)',
+          backdropFilter: 'blur(12px)',
+          borderBottom: '1px solid var(--color-border)',
           boxShadow: scrolled ? 'var(--shadow-sm)' : 'none',
-          transition: 'background-color 240ms ease, backdrop-filter 240ms ease, border-color 240ms ease, box-shadow 240ms ease',
+          transition: 'background-color 200ms ease, box-shadow 200ms ease',
         }}
       >
         <div
@@ -62,9 +57,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparentAtTop = f
           }}
         >
           <Link to="/" style={{ textDecoration: 'none' }}>
-            <span style={{ filter: isTransparent ? 'drop-shadow(0 1px 4px rgba(0,0,0,0.28))' : 'none' }}>
-              <BrandMark size={28} />
-            </span>
+            <BrandMark size={28} />
           </Link>
 
           <nav aria-label="Primary navigation" className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '1.75rem' }}>
@@ -74,14 +67,6 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparentAtTop = f
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
-                style={({ isActive }) =>
-                  isTransparent
-                    ? {
-                        color: isActive ? '#E8F0EF' : 'rgba(255, 255, 255, 0.92)',
-                        borderBottomColor: isActive ? '#E8F0EF' : 'transparent',
-                      }
-                    : undefined
-                }
               >
                 {item.label}
               </NavLink>
@@ -99,10 +84,7 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparentAtTop = f
             <MagneticButton
               to={startPlanningTo}
               className="btn btn-primary btn-sm"
-              style={{
-                borderRadius: '9999px',
-                background: 'linear-gradient(135deg, #1f5c5b 0%, #2b7b79 100%)',
-              }}
+              style={{ borderRadius: '9999px' }}
             >
               Start Planning
             </MagneticButton>
@@ -112,7 +94,6 @@ export const PublicNavbar: React.FC<PublicNavbarProps> = ({ transparentAtTop = f
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             className="btn btn-ghost btn-sm mobile-menu-btn"
-            style={{ color: isTransparent ? '#FFFFFF' : 'var(--color-text-primary)' }}
             onClick={() => setMobileOpen((v) => !v)}
           >
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}

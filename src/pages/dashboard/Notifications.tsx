@@ -36,7 +36,7 @@ export const Notifications: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
           <div>
             <h1 className="h-1" style={{ margin: '0 0 0.25rem' }}>Notifications</h1>
-            <p className="text-muted" style={{ margin: 0 }}>Trip updates and itinerary generation status (IST).</p>
+            <p className="text-muted" style={{ margin: 0 }}>Trip updates and itinerary generation status.</p>
           </div>
           {unreadCount > 0 && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={markAll}>
@@ -76,7 +76,7 @@ export const Notifications: React.FC = () => {
                   </div>
                   <p className="text-muted" style={{ margin: '0.25rem 0' }}>{n.message}</p>
                   <div className="text-mono" style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                    {formatIndianDateTime(n.created_at)} IST
+                    {formatIndianDateTime(n.created_at)}
                   </div>
                 </div>
                 {!n.is_read && (

@@ -28,10 +28,9 @@ export const PublicFooter: React.FC = () => {
           }}
         >
           <div>
-            <BrandMark size={26} showSubtitle />
+            <BrandMark size={26} />
             <p className="text-muted" style={{ marginTop: '0.875rem', maxWidth: '380px', marginBottom: 0 }}>
-              Structured day-wise trip planning for India—turn saved places and screenshots into
-              editable itineraries.
+              Plan your trip day by day.
             </p>
           </div>
 
@@ -73,7 +72,6 @@ export const PublicFooter: React.FC = () => {
           }}
         >
           <span>© 2026 RAAHI – Smart Travel Planner.</span>
-          <span className="text-mono">TOTP 2FA · FastAPI · React + Three.js</span>
         </div>
       </div>
     </footer>

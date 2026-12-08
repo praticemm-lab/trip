@@ -8,26 +8,26 @@ import { MagneticButton } from '@/components/animations/MagneticButton';
 
 const OneDayWorld = lazy(() => import('@/components/3d/OneDayWorld'));
 
-const ROAD_MILESTONES = [
+const ROAD_STEPS = [
   {
     step: '01',
-    title: 'Collect what caught your eye',
-    text: 'Keep place names from articles, personal notes, and screenshots inside a single trip instead of scattered folders.',
+    title: 'Choose where and when',
+    text: 'Start with your origin city, destination, dates, and travel style.',
   },
   {
     step: '02',
-    title: 'Verify locations on real maps',
-    text: 'Each place is geocoded to coordinates in India so you can see where stops sit relative to one another.',
+    title: 'Match interests with real places',
+    text: 'Places in your destination are grouped into morning, afternoon, and evening slots.',
   },
   {
     step: '03',
-    title: 'Balance days automatically',
-    text: 'The planner groups stops across your selected days by proximity and category so days feel practical, not rushed.',
+    title: 'Review your cost breakdown',
+    text: 'Stay, food, local transport, travel fare, and entry fees are calculated clearly.',
   },
   {
     step: '04',
-    title: 'Refine and save for travel',
-    text: 'Reorder stops, move items between days, and keep your finalised schedule in your dashboard.',
+    title: 'Adjust and save',
+    text: 'Reorder, replace, or regenerate stops and keep your itinerary saved in your account.',
   },
 ];
 
@@ -36,9 +36,9 @@ export const About: React.FC = () => {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <PublicNavbar />
 
-      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.2 }}>
+      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.45 }}>
         <Suspense fallback={null}>
-          <OneDayWorld mode="about" />
+          <OneDayWorld />
         </Suspense>
       </div>
 
@@ -50,93 +50,85 @@ export const About: React.FC = () => {
               Making trip planning simple.
             </h1>
             <p className="text-lead" style={{ margin: 0 }}>
-              Planning a multi-day trip often takes hours across map tabs, saved screenshots, and
-              disconnected notes. RAAHI brings those pieces into one structured workflow.
+              One calm place to turn trip details into a practical day-by-day plan.
             </p>
           </div>
 
-          {/* Problem & Approach */}
+          <div className="grid-2" style={{ marginBottom: '2rem' }}>
+            <TiltCard className="card" style={{ padding: '1.75rem' }}>
+              <span className="eyebrow">The problem</span>
+              <h2 className="h-3" style={{ margin: '0.45rem 0 0.65rem' }}>
+                Planning takes time across many websites
+              </h2>
+              <p className="text-muted" style={{ margin: 0 }}>
+                Travellers juggle attraction lists, distance checks, and rough cost notes across
+                multiple tabs before they even have a usable daily schedule.
+              </p>
+            </TiltCard>
+
+            <TiltCard className="card" style={{ padding: '1.75rem' }}>
+              <span className="eyebrow">Our solution</span>
+              <h2 className="h-3" style={{ margin: '0.45rem 0 0.65rem' }}>
+                One place for a day-wise plan
+              </h2>
+              <p className="text-muted" style={{ margin: 0 }}>
+                RAAHI brings destination selection, day-by-day scheduling, and cost estimation
+                together in one straightforward planner.
+              </p>
+            </TiltCard>
+          </div>
+
           <div className="grid-2" style={{ marginBottom: '3rem' }}>
-            <TiltCard className="card" style={{ padding: '1.75rem' }}>
-              <span className="eyebrow">The Problem</span>
-              <h2 className="h-3" style={{ margin: '0.45rem 0 0.65rem' }}>
-                Planning takes hours across many sites
-              </h2>
-              <p className="text-muted" style={{ margin: 0 }}>
-                Travellers save places across social posts, blogs, and maps, then spend evenings
-                manually checking distances and copying names into spreadsheets. Generic travel sites
-                push preset lists instead of the places you personally chose.
-              </p>
-            </TiltCard>
-
-            <TiltCard className="card" style={{ padding: '1.75rem' }}>
-              <span className="eyebrow">Our Approach</span>
-              <h2 className="h-3" style={{ margin: '0.45rem 0 0.65rem' }}>
-                Start from your places, finish with a clear plan
-              </h2>
-              <p className="text-muted" style={{ margin: 0 }}>
-                RAAHI anchors every itinerary around your chosen destination, dates, and confirmed
-                places—whether typed manually, discovered nearby, or extracted from screenshots.
-              </p>
-            </TiltCard>
-          </div>
-
-          {/* How the AI builds a plan + What we value */}
-          <div className="grid-2" style={{ marginBottom: '3.5rem' }}>
             <div className="card" style={{ padding: '1.75rem' }}>
-              <span className="eyebrow">How the AI Builds a Plan</span>
+              <span className="eyebrow">How it works</span>
               <h2 className="h-3" style={{ margin: '0.45rem 0 0.65rem' }}>
-                Proximity, pacing, and editable structure
+                Your choices are matched with places and costs
               </h2>
               <p className="text-muted" style={{ margin: 0 }}>
-                Once your places are confirmed and geocoded, the itinerary engine distributes them
-                across your available days while considering category balance and geographic proximity.
-                You always keep full control to reorder or move any stop.
+                Your chosen destination, duration, group size, stay type, and interests are matched
+                with real places and transparent cost rates to produce an editable itinerary.
               </p>
             </div>
 
             <div className="card" style={{ padding: '1.75rem' }}>
-              <span className="eyebrow">What We Value</span>
+              <span className="eyebrow">What we value</span>
               <h2 className="h-3" style={{ margin: '0.45rem 0 0.65rem' }}>
-                Clarity, accuracy, and account safety
+                Clarity, simplicity, privacy
               </h2>
               <p className="text-muted" style={{ margin: 0 }}>
-                Real coordinates over guesswork, honest feedback when an external service is
-                unavailable, and strong protection for your saved trips with two-factor authentication.
+                Clear schedules without clutter, straightforward controls, and strong two-factor
+                protection for every user account.
               </p>
             </div>
           </div>
 
-          {/* Winding 3D Road Timeline */}
+          {/* Vertical Road Timeline */}
           <section className="card" style={{ padding: '2.25rem', marginBottom: '2.5rem' }}>
-            <span className="eyebrow">The Planning Road</span>
-            <h2 className="h-2" style={{ margin: '0.35rem 0 1.75rem' }}>
-              From first idea to saved itinerary
-            </h2>
+            <span className="eyebrow">Planning Road</span>
+            <h2 className="h-2" style={{ margin: '0.35rem 0 1.5rem' }}>From trip details to departure</h2>
 
-            <div style={{ display: 'grid', gap: '1.25rem' }}>
-              {ROAD_MILESTONES.map((m, idx) => (
+            <div style={{ display: 'grid', gap: '1rem', borderLeft: '2px solid var(--color-accent-tint)', paddingLeft: '1.25rem' }}>
+              {ROAD_STEPS.map((m) => (
                 <div
                   key={m.step}
                   style={{
                     display: 'flex',
-                    gap: '1.25rem',
+                    gap: '1rem',
                     alignItems: 'flex-start',
-                    padding: '1.125rem',
+                    padding: '1rem',
                     borderRadius: 'var(--radius-md)',
                     backgroundColor: 'var(--color-bg)',
                     border: '1px solid var(--color-border)',
-                    marginLeft: idx % 2 === 1 ? '1.5rem' : '0',
                   }}
                 >
                   <span
                     className="text-mono"
                     style={{
-                      padding: '0.25rem 0.6rem',
+                      padding: '0.22rem 0.6rem',
                       borderRadius: '9999px',
                       backgroundColor: 'var(--color-accent)',
                       color: '#FFFFFF',
-                      fontSize: '0.78rem',
+                      fontSize: '0.75rem',
                       flexShrink: 0,
                     }}
                   >
@@ -146,27 +138,27 @@ export const About: React.FC = () => {
                     <h3 className="h-3" style={{ margin: '0 0 0.25rem' }}>{m.title}</h3>
                     <p className="text-muted" style={{ margin: 0 }}>{m.text}</p>
                   </div>
-                  <CheckCircle2 size={18} style={{ color: 'var(--color-accent)', flexShrink: 0, marginTop: '2px' }} />
+                  <CheckCircle2 size={18} style={{ color: 'var(--color-accent)', flexShrink: 0 }} />
                 </div>
               ))}
             </div>
 
             <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.75rem', flexWrap: 'wrap' }}>
               <MagneticButton to="/features" className="btn btn-primary btn-sm" style={{ borderRadius: '9999px' }}>
-                <span>Explore Features</span>
+                <span>Features</span>
                 <ArrowRight size={15} />
               </MagneticButton>
               <MagneticButton to="/contact" className="btn btn-secondary btn-sm" style={{ borderRadius: '9999px' }}>
-                <span>Contact Us</span>
+                <span>Contact</span>
               </MagneticButton>
             </div>
           </section>
         </div>
 
         <NextPageBanner
-          eyebrow="Next in the Journey"
-          title="Have a question or feedback?"
-          description="Send us a message directly or browse common answers."
+          eyebrow="Next Page"
+          title="Have a question?"
+          description="Send us a message directly using the contact form."
           to="/contact"
           ctaLabel="Go to Contact"
         />

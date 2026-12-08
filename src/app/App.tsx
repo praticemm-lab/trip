@@ -4,9 +4,12 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AppProviders } from '@/app/providers';
 import { AppRouter } from '@/app/router';
-import { PlaneTransition } from '@/components/animations/PlaneTransition';
 
 gsap.registerPlugin(ScrollTrigger);
+
+if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+  window.history.scrollRestoration = 'manual';
+}
 
 const ScrollResetHandler: React.FC = () => {
   const { pathname, search } = useLocation();
@@ -15,6 +18,10 @@ const ScrollResetHandler: React.FC = () => {
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
+    document.querySelectorAll<HTMLElement>('[data-scroll-container]').forEach((el) => {
+      el.scrollTop = 0;
+    });
+
     const id = window.requestAnimationFrame(() => {
       ScrollTrigger.refresh();
     });
@@ -24,12 +31,20 @@ const ScrollResetHandler: React.FC = () => {
   return null;
 };
 
+const PageFadeWrapper: React.FC = () => {
+  const { pathname } = useLocation();
+  return (
+    <div key={pathname} className="page-fade-enter">
+      <AppRouter />
+    </div>
+  );
+};
+
 export const App: React.FC = () => {
   return (
     <AppProviders>
       <ScrollResetHandler />
-      <PlaneTransition />
-      <AppRouter />
+      <PageFadeWrapper />
     </AppProviders>
   );
 };

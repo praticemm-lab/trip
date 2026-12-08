@@ -185,7 +185,7 @@ export const CreateTrip: React.FC = () => {
 
           <div className="grid-2">
             <div className="field-group">
-              <label className="field-label" htmlFor="trip-start-date">Start date (IST)</label>
+              <label className="field-label" htmlFor="trip-start-date">Start date</label>
               <input
                 id="trip-start-date"
                 type="date"
@@ -196,7 +196,7 @@ export const CreateTrip: React.FC = () => {
             </div>
 
             <div className="field-group">
-              <label className="field-label" htmlFor="trip-end-date">End date (IST)</label>
+              <label className="field-label" htmlFor="trip-end-date">End date</label>
               <input
                 id="trip-end-date"
                 type="date"

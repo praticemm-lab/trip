@@ -10,11 +10,10 @@ import { MagneticButton } from '@/components/animations/MagneticButton';
 import { useAuth } from '@/features/auth/AuthContext';
 import { EXPLORE_PLACES, ExplorePlaceItem } from '@/utils/destinations';
 import { savePendingTrip } from '@/utils/pendingTrip';
-import { formatInr } from '@/utils/format';
 
 const OneDayWorld = lazy(() => import('@/components/3d/OneDayWorld'));
 
-const CATEGORIES = ['All', 'Mountains', 'Beaches', 'Heritage', 'Nature'] as const;
+const CATEGORIES = ['All', 'Mountains', 'Nature', 'Heritage', 'Beaches'] as const;
 
 export const Explore: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -25,12 +24,13 @@ export const Explore: React.FC = () => {
   const [category, setCategory] = useState<string>('All');
   const [selectedPlace, setSelectedPlace] = useState<ExplorePlaceItem | null>(null);
 
-  // Open detail panel automatically when ?place=<name> is passed
   useEffect(() => {
     const placeParam = searchParams.get('place');
     if (placeParam) {
       const match = EXPLORE_PLACES.find(
-        (p) => p.name.toLowerCase() === placeParam.trim().toLowerCase()
+        (p) =>
+          p.name.toLowerCase() === placeParam.trim().toLowerCase() ||
+          p.id.toLowerCase() === placeParam.trim().toLowerCase()
       );
       if (match) setSelectedPlace(match);
     }
@@ -54,7 +54,7 @@ export const Explore: React.FC = () => {
     if (user) {
       navigate(`/trips/new?destination=${encodeURIComponent(place.name)}&days=${place.suggestedDays}`);
     } else {
-      navigate(`/login?destination=${encodeURIComponent(place.name)}&days=${place.suggestedDays}`);
+      navigate(`/register?destination=${encodeURIComponent(place.name)}&days=${place.suggestedDays}`);
     }
   };
 
@@ -62,27 +62,24 @@ export const Explore: React.FC = () => {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <PublicNavbar />
 
-      {/* Shared 3D rotating map with glowing pins */}
-      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.25 }}>
+      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.45 }}>
         <Suspense fallback={null}>
-          <OneDayWorld mode="explore" />
+          <OneDayWorld />
         </Suspense>
       </div>
 
       <main style={{ flex: 1, paddingTop: '6.5rem', paddingBottom: '2rem', position: 'relative', zIndex: 2 }}>
         <div className="container">
           <div style={{ maxWidth: '640px', marginBottom: '2.25rem' }}>
-            <span className="eyebrow">Explore Destinations</span>
+            <span className="eyebrow">Explore</span>
             <h1 className="h-1" style={{ margin: '0.4rem 0 0.75rem' }}>
               Find your next place.
             </h1>
             <p className="text-lead" style={{ margin: 0 }}>
-              Search across mountains, beaches, heritage cities, and nature retreats. Click any card
-              to inspect highlights and start planning.
+              Search by destination name or filter by travel type. Click any card to view highlights and start planning.
             </p>
           </div>
 
-          {/* Search & Category Filter */}
           <div
             className="card"
             style={{
@@ -109,7 +106,7 @@ export const Explore: React.FC = () => {
               <input
                 type="search"
                 className="input"
-                placeholder="Search Manali, Alleppey, Jaipur, Goa, Hampi, Coorg..."
+                placeholder="Search by place name..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 style={{ paddingLeft: '2.5rem' }}
@@ -131,14 +128,13 @@ export const Explore: React.FC = () => {
             </div>
           </div>
 
-          {/* Inline Detail Panel when a place is clicked or passed via ?place= */}
           <AnimatePresence>
             {selectedPlace && (
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
+                transition={{ duration: 0.2 }}
                 className="card"
                 style={{
                   padding: '1.75rem',
@@ -173,8 +169,8 @@ export const Explore: React.FC = () => {
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', marginBottom: '1.25rem', fontSize: '0.875rem' }}>
                   <span><strong>Highlights:</strong> {selectedPlace.highlights.join(', ')}</span>
-                  <span><strong>Good time:</strong> {selectedPlace.goodTime}</span>
-                  <span><strong>Suggested:</strong> {selectedPlace.suggestedDays} days · {formatInr(selectedPlace.estimatedBudgetInr)}</span>
+                  <span><strong>Best time:</strong> {selectedPlace.goodTime}</span>
+                  <span><strong>Suggested days:</strong> {selectedPlace.suggestedDays} days</span>
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -192,13 +188,11 @@ export const Explore: React.FC = () => {
 
           {filtered.length === 0 ? (
             <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
-              <h2 className="h-3" style={{ margin: '0 0 0.5rem' }}>No matching places found</h2>
-              <p className="text-muted" style={{ marginBottom: '1rem' }}>
-                Try another search term or reset the category filter.
-              </p>
+              <h2 className="h-3" style={{ margin: '0 0 0.5rem' }}>No places found. Try another search.</h2>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
+                style={{ marginTop: '0.75rem' }}
                 onClick={() => {
                   setQuery('');
                   setCategory('All');
@@ -292,11 +286,11 @@ export const Explore: React.FC = () => {
         </div>
 
         <NextPageBanner
-          eyebrow="Next in the Journey"
-          title="See how RAAHI builds your itinerary"
-          description="Explore AI day-wise scheduling, screenshot OCR capture, budgets, and interactive maps."
+          eyebrow="Next Page"
+          title="Everything your trip needs"
+          description="See how day-wise itineraries, cost estimates, nearby places, and 2FA security work."
           to="/features"
-          ctaLabel="View Features"
+          ctaLabel="Go to Features"
         />
       </main>
 
