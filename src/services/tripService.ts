@@ -22,7 +22,17 @@ export const tripService = {
   createTrip(payload: {
     title: string;
     destination: string;
+    destination_state?: string;
+    destination_latitude?: number;
+    destination_longitude?: number;
     days: number;
+    travellers_count?: number;
+    origin_city?: string;
+    origin_latitude?: number;
+    origin_longitude?: number;
+    travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'walking' | 'driving' | 'cycling';
+    vehicle_mileage_kmpl?: number;
+    fuel_price_inr?: number;
     start_date?: string;
     end_date?: string;
     budget_inr?: number;
@@ -34,12 +44,42 @@ export const tripService = {
     });
   },
 
+  estimateBudget(payload: {
+    destination?: string;
+    destination_state?: string;
+    days: number;
+    travellers_count: number;
+    origin_city?: string;
+    travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'walking' | 'driving' | 'cycling';
+    route_distance_km?: number;
+    vehicle_mileage_kmpl?: number;
+    fuel_price_inr?: number;
+    start_date?: string;
+    end_date?: string;
+    preferences?: string;
+  }): Promise<import('@/types').PricingBreakdown> {
+    return apiRequest<import('@/types').PricingBreakdown>('/trips/estimate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   updateTrip(
     tripId: number,
     payload: Partial<{
       title: string;
       destination: string;
+      destination_state: string;
+      destination_latitude: number;
+      destination_longitude: number;
       days: number;
+      travellers_count: number;
+      origin_city: string;
+      origin_latitude: number;
+      origin_longitude: number;
+      travel_mode: 'car' | 'bike' | 'bus' | 'public_transport' | 'walking' | 'driving' | 'cycling';
+      vehicle_mileage_kmpl: number;
+      fuel_price_inr: number;
       status: TripStatus;
       start_date: string;
       end_date: string;
@@ -81,6 +121,15 @@ export const tripService = {
     });
   },
 
+  extractPlacesFromScreenshot(tripId: number, file: File): Promise<import('@/types').OcrExtractResponse> {
+    const form = new FormData();
+    form.append('file', file);
+    return apiRequest<import('@/types').OcrExtractResponse>(`/trips/${tripId}/places/ocr-extract`, {
+      method: 'POST',
+      body: form,
+    });
+  },
+
   generateItinerary(tripId: number): Promise<ItineraryItem[]> {
     return apiRequest<ItineraryItem[]>(`/trips/${tripId}/itinerary/generate`, {
       method: 'POST',
@@ -109,14 +158,53 @@ export const tripService = {
     return apiRequest('/notifications/read-all', { method: 'POST' });
   },
 
-  searchLocations(q: string): Promise<LocationSearchItem[]> {
-    return apiRequest<LocationSearchItem[]>(`/locations/search?q=${encodeURIComponent(q)}`);
+  listStates(): Promise<string[]> {
+    return apiRequest<string[]>('/locations/states');
+  },
+
+  searchLocations(q: string, state?: string): Promise<LocationSearchItem[]> {
+    const params = new URLSearchParams({ q });
+    if (state && state.trim()) {
+      params.set('state', state.trim());
+    }
+    return apiRequest<LocationSearchItem[]>(`/locations/search?${params.toString()}`);
+  },
+
+  reverseGeocode(lat: number, lon: number): Promise<import('@/types').ReverseGeocodeResponse> {
+    return apiRequest<import('@/types').ReverseGeocodeResponse>(
+      `/locations/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
+    );
+  },
+
+  calculateRoute(
+    waypoints: Array<{ latitude: number; longitude: number; name?: string }>,
+    mode: 'driving' | 'walking' | 'cycling' = 'driving'
+  ): Promise<import('@/types').RouteResponse> {
+    return apiRequest<import('@/types').RouteResponse>('/locations/route', {
+      method: 'POST',
+      body: JSON.stringify({ waypoints, mode }),
+    });
+  },
+
+  findRouteServices(
+    points: Array<{ latitude: number; longitude: number; name?: string }>,
+    radiusKm = 5,
+    category?: string
+  ): Promise<NearbySearchResponse> {
+    return apiRequest<NearbySearchResponse>('/locations/route-services', {
+      method: 'POST',
+      body: JSON.stringify({
+        points,
+        radius_km: radiusKm,
+        category: category && category !== 'All' ? category : undefined,
+      }),
+    });
   },
 
   findNearbyPlaces(
     lat: number,
     lon: number,
-    radiusKm = 5,
+    radiusKm = 15,
     category?: string
   ): Promise<NearbySearchResponse> {
     const params = new URLSearchParams({

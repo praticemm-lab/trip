@@ -61,11 +61,17 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     const startInput = screen.getByLabelText(/Start date/i);
     const endInput = screen.getByLabelText(/End date/i);
 
-    fireEvent.change(startInput, { target: { value: '2026-12-10' } });
-    fireEvent.change(endInput, { target: { value: '2026-12-13' } });
+    const base = new Date();
+    const fmt = (offset: number) => {
+      const d = new Date(base.getTime() + offset * 86400000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    fireEvent.change(startInput, { target: { value: fmt(5) } });
+    fireEvent.change(endInput, { target: { value: fmt(8) } });
     expect(screen.getByText('4 days')).toBeInTheDocument();
 
-    fireEvent.change(endInput, { target: { value: '2026-12-08' } });
+    fireEvent.change(endInput, { target: { value: fmt(3) } });
     expect(screen.getByText(/End date cannot be earlier than start date/i)).toBeInTheDocument();
   });
 

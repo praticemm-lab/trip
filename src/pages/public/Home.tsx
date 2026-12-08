@@ -387,16 +387,20 @@ export const Home: React.FC = () => {
           <div className="container">
             <div style={{ marginBottom: '2.5rem' }}>
               <span className="eyebrow">How It Works</span>
-              <h2 className="h-1" style={{ margin: '0.4rem 0 0' }}>Three simple steps</h2>
+              <h2 className="h-1" style={{ margin: '0.4rem 0 0' }}>Seven steps from start to itinerary</h2>
             </div>
 
             <div className="grid-3">
               {[
-                { step: '1', title: 'Enter trip details', desc: 'Pick your starting city, destination, dates, travellers, and travel preferences.' },
-                { step: '2', title: 'Generate your plan', desc: 'Get a day-wise schedule with morning, afternoon, and evening slots and an estimated cost.' },
-                { step: '3', title: 'Save and explore', desc: 'Edit or reorder stops anytime and discover nearby places around your destination.' },
+                { step: '1', title: 'Starting location', desc: 'Type your starting Indian city or locality, or detect it with one click.' },
+                { step: '2', title: 'Destination', desc: 'Pick any Indian city, hill station, town, or landmark with verified coordinates.' },
+                { step: '3', title: 'Compare modes & costs', desc: 'Review Car, Bike, Bus, Public transport, and Walking distances plus INR cost ranges.' },
+                { step: '4', title: 'Nearby places', desc: 'Discover attractions, local food, stays, ATMs, and fuel around your destination.' },
+                { step: '5', title: 'Personalised itinerary', desc: 'Generate a day-wise morning, afternoon, and evening schedule tailored to your days.' },
+                { step: '6', title: 'Routes & directions', desc: 'Inspect road distances, travel times, and interactive map routes between stops.' },
+                { step: '7', title: 'Manage your trip', desc: 'Add places manually or via screenshot OCR, reorder stops, and track updates anytime.' },
               ].map((s) => (
-                <div key={s.step} className="card" style={{ padding: '1.75rem' }}>
+                <div key={s.step} className="card card-lift" style={{ padding: '1.5rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.875rem' }}>
                     <span className="badge badge-accent text-mono">{s.step}.</span>
                     <CheckCircle2 size={18} style={{ color: 'var(--color-accent)' }} />

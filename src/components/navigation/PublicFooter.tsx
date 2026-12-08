@@ -42,6 +42,7 @@ export const PublicFooter: React.FC = () => {
               <li><Link to="/features" className="text-muted" style={{ textDecoration: 'none' }}>Features</Link></li>
               <li><Link to="/about" className="text-muted" style={{ textDecoration: 'none' }}>About Us</Link></li>
               <li><Link to="/contact" className="text-muted" style={{ textDecoration: 'none' }}>Contact</Link></li>
+              <li><Link to="/privacy" className="text-muted" style={{ textDecoration: 'none' }}>Privacy Policy</Link></li>
             </ul>
           </div>
 

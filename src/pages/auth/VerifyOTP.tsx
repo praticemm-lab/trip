@@ -42,11 +42,21 @@ export const VerifyOTP: React.FC = () => {
       return;
     }
 
+    let cancelled = false;
     authService
       .init2faSetup(setupToken)
-      .then((data) => setSetupData(data))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Unable to initialize 2FA setup.'))
-      .finally(() => setSetupLoading(false));
+      .then((data) => {
+        if (!cancelled) setSetupData(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Unable to initialize 2FA setup.');
+      })
+      .finally(() => {
+        if (!cancelled) setSetupLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [mode]);
 
   const handleCopySecret = () => {

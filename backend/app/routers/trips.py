@@ -4,8 +4,10 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user
 from app.database.session import get_db
 from app.models.models import User
-from app.schemas.schemas import TripCreate, TripOut, TripUpdate
+from app.schemas.schemas import PricingBreakdownOut, TripCreate, TripEstimateRequest, TripOut, TripUpdate
 from app.services.trip_service import (
+    _compute_days_from_dates,
+    calculate_pricing_estimate,
     create_trip,
     delete_trip,
     get_trip_for_user,
@@ -14,6 +16,27 @@ from app.services.trip_service import (
 )
 
 router = APIRouter(prefix="/trips", tags=["Trips"])
+
+
+@router.post("/estimate", response_model=PricingBreakdownOut)
+def estimate_trip_budget(
+    payload: TripEstimateRequest,
+    _current_user: User = Depends(get_current_user),
+):
+    computed_days = _compute_days_from_dates(payload.start_date, payload.end_date)
+    final_days = computed_days if computed_days is not None else payload.days
+    return calculate_pricing_estimate(
+        days=final_days,
+        travellers_count=payload.travellers_count,
+        destination=payload.destination,
+        destination_state=payload.destination_state,
+        origin_city=payload.origin_city,
+        travel_mode=payload.travel_mode,
+        route_distance_km=payload.route_distance_km,
+        vehicle_mileage_kmpl=payload.vehicle_mileage_kmpl,
+        fuel_price_inr=payload.fuel_price_inr,
+        preferences=payload.preferences,
+    )
 
 
 @router.get("", response_model=list[TripOut])

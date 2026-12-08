@@ -12,6 +12,9 @@ export interface RegisterPayload {
   password: string;
   confirm_password: string;
   country_code?: string;
+  date_of_birth: string;
+  accepted_privacy_policy: boolean;
+  privacy_policy_version: string;
 }
 
 export interface RegisterResult {
@@ -22,7 +25,9 @@ export interface RegisterResult {
 
 export interface LoginResult {
   requires_2fa: boolean;
+  requires_2fa_setup?: boolean;
   challenge_token?: string | null;
+  setup_token?: string | null;
   access_token?: string | null;
   user?: User | null;
   message: string;
@@ -53,6 +58,14 @@ export const authService = {
 
   me(): Promise<User> {
     return apiRequest<User>('/auth/me');
+  },
+
+  ping(): Promise<{ ok: boolean }> {
+    return apiRequest<{ ok: boolean }>('/auth/ping', { method: 'POST' });
+  },
+
+  logout(): Promise<{ ok: boolean }> {
+    return apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST' });
   },
 
   init2faSetup(setupToken?: string | null): Promise<TwoFactorSetupResponse> {

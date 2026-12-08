@@ -1,12 +1,47 @@
+from datetime import datetime, timezone
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.security import decode_token
 from app.database.session import get_db
-from app.models.models import User
+from app.models.models import User, UserSession
 
+INACTIVITY_TIMEOUT_SECONDS = 20 * 60
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def _validate_and_touch_session(db: Session, payload: dict) -> None:
+    jti = payload.get("jti")
+    if not jti:
+        return
+    session_row = db.query(UserSession).filter(UserSession.jti == jti).first()
+    if not session_row:
+        return
+    if session_row.revoked:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been signed out. Please sign in again.",
+        )
+
+    now = datetime.now(timezone.utc)
+    last_act = session_row.last_activity_at
+    if last_act.tzinfo is None:
+        last_act = last_act.replace(tzinfo=timezone.utc)
+
+    if (now - last_act).total_seconds() > INACTIVITY_TIMEOUT_SECONDS:
+        session_row.revoked = True
+        db.add(session_row)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired after 20 minutes of inactivity. Please sign in again.",
+        )
+
+    if (now - last_act).total_seconds() >= 30:
+        session_row.last_activity_at = now
+        db.add(session_row)
+        db.commit()
 
 
 def get_current_user(
@@ -25,6 +60,8 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired session token.",
         )
+
+    _validate_and_touch_session(db, payload)
 
     user = db.query(User).filter(User.id == int(payload["sub"])).first()
     if not user:

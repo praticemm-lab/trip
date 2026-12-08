@@ -28,6 +28,11 @@ class User(Base):
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_totp_timestep: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    # Eligibility & Privacy Policy consent
+    date_of_birth: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    privacy_policy_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    privacy_policy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -61,12 +66,23 @@ class Trip(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     destination: Mapped[str] = mapped_column(String(160), nullable=False)
+    destination_state: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    destination_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    destination_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     days: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    travellers_count: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    origin_city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    origin_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    origin_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    travel_mode: Mapped[str | None] = mapped_column(String(24), default="driving", nullable=True)
+    vehicle_mileage_kmpl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fuel_price_inr: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="upcoming", nullable=False)
     start_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
     end_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
     budget_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     preferences: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scheduling_warnings: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
@@ -114,6 +130,9 @@ class ItineraryItem(Base):
     duration_minutes: Mapped[int] = mapped_column(Integer, default=90, nullable=False)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    distance_from_prev_km: Mapped[float | None] = mapped_column(Float, nullable=True)
+    travel_time_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    route_mode: Mapped[str | None] = mapped_column(String(32), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     trip: Mapped["Trip"] = relationship("Trip", back_populates="itinerary_items")
@@ -141,4 +160,15 @@ class ContactMessage(Base):
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    jti: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

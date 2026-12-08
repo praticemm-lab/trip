@@ -13,8 +13,8 @@ class Settings(BaseSettings):
 
     SECRET_KEY: str = "raahi-dev-secret-key-change-in-production-32chars"
     TOTP_ENCRYPTION_KEY: str = ""
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
-    CHALLENGE_TOKEN_EXPIRE_MINUTES: int = 10
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    CHALLENGE_TOKEN_EXPIRE_MINUTES: int = 5
 
     # India-only rollout configuration
     ALLOWED_COUNTRY_CODE: str = "IN"
@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GOOGLE_MAPS_API_KEY: str = ""
     NOMINATIM_USER_AGENT: str = "RAAHI-SmartTripPlanner/1.0"
+    ENABLE_PADDLEOCR: bool = True
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 

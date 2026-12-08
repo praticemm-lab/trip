@@ -5,7 +5,7 @@ import { Auth3DBackdrop } from '@/components/3d/Auth3DBackdrop';
 import { MagneticButton } from '@/components/animations/MagneticButton';
 import { StatusBanner } from '@/components/common/StatusBanner';
 import { authService } from '@/services/authService';
-import { setChallengeToken } from '@/api/client';
+import { setChallengeToken, setSetupToken } from '@/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getPostLoginDestinationPath, savePendingTrip } from '@/utils/pendingTrip';
 
@@ -19,14 +19,18 @@ export const Login: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sessionExpired = searchParams.get('reason') === 'inactivity_timeout';
 
   useEffect(() => {
+    if (sessionExpired) {
+      localStorage.removeItem('raahi_logout_reason');
+    }
     const dest = searchParams.get('destination');
     const days = Number(searchParams.get('days'));
     if (dest) {
       savePendingTrip({ destination: dest, days: days || undefined });
     }
-  }, [searchParams]);
+  }, [searchParams, sessionExpired]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,6 +44,11 @@ export const Login: React.FC = () => {
     setLoading(true);
     try {
       const res = await authService.login(email.trim(), password);
+      if (res.requires_2fa && res.requires_2fa_setup && res.setup_token) {
+        setSetupToken(res.setup_token);
+        navigate('/verify-otp?mode=setup');
+        return;
+      }
       if (res.requires_2fa && res.challenge_token) {
         setChallengeToken(res.challenge_token);
         navigate('/verify-otp?mode=login');
@@ -66,6 +75,11 @@ export const Login: React.FC = () => {
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '1rem' }} noValidate>
+        {sessionExpired && !error && (
+          <StatusBanner variant="warning">
+            Your session expired after 20 minutes of inactivity. Please sign in again.
+          </StatusBanner>
+        )}
         {error && <StatusBanner variant="error">{error}</StatusBanner>}
 
         <div className="field-group">

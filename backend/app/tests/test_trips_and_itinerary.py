@@ -1,14 +1,18 @@
 import os
+import pyotp
 from fastapi.testclient import TestClient
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_raahi_trips.db"
 
+from app.core.rate_limit import otp_rate_limiter  # noqa: E402
 from app.database.session import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.location_service import haversine_km  # noqa: E402
 
 
 def setup_module(_module):
+    otp_rate_limiter._attempts.clear()
+    otp_rate_limiter._lockouts.clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
 
@@ -23,23 +27,40 @@ def teardown_module(_module):
 client = TestClient(app)
 
 
-def _get_auth_headers() -> dict[str, str]:
-    client.post(
+def _get_auth_headers(email: str = "priya@raahi.in", name: str = "Priya Nair") -> dict[str, str]:
+    reg = client.post(
         "/api/v1/auth/register",
         json={
-            "full_name": "Priya Nair",
-            "email": "priya@raahi.in",
+            "full_name": name,
+            "email": email,
             "password": "Password@2026",
             "confirm_password": "Password@2026",
             "country_code": "IN",
+            "date_of_birth": "1996-04-20",
+            "accepted_privacy_policy": True,
+            "privacy_policy_version": "2026-12-v1",
         },
     )
+    if reg.status_code == 201:
+        setup_token = reg.json()["setup_token"]
+        setup = client.post(f"/api/v1/2fa/setup?setup_token={setup_token}")
+        code = pyotp.TOTP(setup.json()["secret"]).now()
+        ver = client.post("/api/v1/2fa/verify-setup", json={"code": code, "setup_token": setup_token})
+        assert ver.status_code == 200, ver.text
+        return {"Authorization": f"Bearer {ver.json()['access_token']}"}
+
     login = client.post(
         "/api/v1/auth/login",
-        json={"email": "priya@raahi.in", "password": "Password@2026", "country_code": "IN"},
-    )
-    token = login.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+        json={"email": email, "password": "Password@2026", "country_code": "IN"},
+    ).json()
+    if login.get("requires_2fa_setup") and login.get("setup_token"):
+        setup_token = login["setup_token"]
+        setup = client.post(f"/api/v1/2fa/setup?setup_token={setup_token}")
+        code = pyotp.TOTP(setup.json()["secret"]).now()
+        ver = client.post("/api/v1/2fa/verify-setup", json={"code": code, "setup_token": setup_token})
+        assert ver.status_code == 200, ver.text
+        return {"Authorization": f"Bearer {ver.json()['access_token']}"}
+    return {"Authorization": f"Bearer {login['access_token']}"}
 
 
 def test_haversine_distance_accuracy():
@@ -48,10 +69,23 @@ def test_haversine_distance_accuracy():
     assert 2.5 < dist < 4.5
 
 
-def test_trip_dates_trimming_ocr_and_delete():
+def test_trip_dates_reorganisation_pricing_and_delete():
     headers = _get_auth_headers()
 
-    # 1. Invalid date range rejected
+    # 1. Past start_date & invalid date range rejected
+    past_trip = client.post(
+        "/api/v1/trips",
+        json={
+            "title": "Past Dates",
+            "destination": "Jaipur",
+            "days": 3,
+            "start_date": "2020-01-01",
+            "end_date": "2020-01-03",
+        },
+        headers=headers,
+    )
+    assert past_trip.status_code == 400
+
     bad_trip = client.post(
         "/api/v1/trips",
         json={
@@ -111,7 +145,7 @@ def test_trip_dates_trimming_ocr_and_delete():
     assert len(gen.json()) == 4
     assert any(item["day_number"] == 4 for item in gen.json())
 
-    # 7. Reduce end_date to 2 days (Dec 10..11) -> excess Day 3 & 4 items must be trimmed!
+    # 7. Reduce end_date to 2 days (Dec 10..11) -> all 4 stops must be reorganised into Days 1..2, not dropped!
     upd = client.patch(
         f"/api/v1/trips/{trip_id}",
         json={"start_date": "2026-12-10", "end_date": "2026-12-11"},
@@ -120,11 +154,186 @@ def test_trip_dates_trimming_ocr_and_delete():
     assert upd.status_code == 200
     updated_trip = upd.json()
     assert updated_trip["days"] == 2
-    assert all(item["day_number"] <= 2 for item in updated_trip["itinerary_items"])
+    assert len(updated_trip["itinerary_items"]) == 4
+    assert all(1 <= item["day_number"] <= 2 for item in updated_trip["itinerary_items"])
     assert len(updated_trip["places"]) == 4
+    assert updated_trip["pricing_breakdown"]["days"] == 2
 
     # 8. Delete trip and verify 404 after deletion
     del_res = client.delete(f"/api/v1/trips/{trip_id}", headers=headers)
     assert del_res.status_code == 204
     after_del = client.get(f"/api/v1/trips/{trip_id}", headers=headers)
     assert after_del.status_code == 404
+
+
+def test_duration_reduction_expansion_pricing_and_ownership():
+    headers = _get_auth_headers("ananya@raahi.in", "Ananya Rao")
+
+    # Create 7-day trip with 7 places across Bengaluru
+    res = client.post(
+        "/api/v1/trips",
+        json={
+            "title": "Bengaluru Week",
+            "destination": "Bengaluru",
+            "days": 7,
+            "travellers_count": 2,
+            "origin_city": "Mumbai",
+            "budget_inr": 60000,
+        },
+        headers=headers,
+    )
+    assert res.status_code == 201
+    trip = res.json()
+    trip_id = trip["id"]
+    initial_total = trip["pricing_breakdown"]["total_estimated_inr"]
+    assert trip["pricing_breakdown"]["intercity_travel_inr"] > 0
+
+    places = [
+        ("Lalbagh Botanical Garden", "Nature", 12.9507, 77.5848),
+        ("Cubbon Park", "Nature", 12.9764, 77.5929),
+        ("Bangalore Palace", "Landmark", 12.9988, 77.5921),
+        ("ISKCON Temple", "Landmark", 13.0098, 77.5511),
+        ("Visvesvaraya Museum", "Museum", 12.9752, 77.5963),
+        ("VV Puram Food Street", "Food", 12.9482, 77.5754),
+        ("Commercial Street", "Market", 12.9822, 77.6083),
+    ]
+    for name, cat, lat, lon in places:
+        p = client.post(
+            f"/api/v1/trips/{trip_id}/places",
+            json={"name": name, "category": cat, "source": "manual", "latitude": lat, "longitude": lon},
+            headers=headers,
+        )
+        assert p.status_code == 201
+
+    gen = client.post(f"/api/v1/trips/{trip_id}/itinerary/generate", headers=headers)
+    assert gen.status_code == 200
+    assert len(gen.json()) == 7
+
+    # Reduce 7 -> 5 -> 3 -> 2 -> 1 -> 4 days; all 7 places must stay preserved and reorganised
+    for next_days in (5, 3, 2, 1, 4):
+        upd = client.patch(f"/api/v1/trips/{trip_id}", json={"days": next_days}, headers=headers)
+        assert upd.status_code == 200
+        body = upd.json()
+        assert body["days"] == next_days
+        assert len(body["itinerary_items"]) == 7
+        assert all(1 <= it["day_number"] <= next_days for it in body["itinerary_items"])
+        if next_days == 1:
+            # 7 places in 1 day triggers packed-schedule warning
+            assert body["scheduling_warnings"] is not None
+
+    # Update travellers_count 2 -> 4 and verify pricing scales up
+    upd_trav = client.patch(f"/api/v1/trips/{trip_id}", json={"travellers_count": 4}, headers=headers)
+    assert upd_trav.status_code == 200
+    assert upd_trav.json()["pricing_breakdown"]["total_estimated_inr"] > initial_total
+
+    # Cross-user ownership check
+    headers2 = _get_auth_headers("rohan@raahi.in", "Rohan Mehta")
+    assert client.get(f"/api/v1/trips/{trip_id}", headers=headers2).status_code == 404
+    assert client.patch(f"/api/v1/trips/{trip_id}", json={"days": 3}, headers=headers2).status_code == 404
+
+    # States (28 states + 8 UTs = 36) & Route calculation
+    states_res = client.get("/api/v1/locations/states", headers=headers)
+    assert states_res.status_code == 200
+    states = states_res.json()
+    assert len(states) == 36
+    for required_region in (
+        "Karnataka", "Kerala", "Maharashtra", "Rajasthan",
+        "Assam", "Delhi (NCT)", "Jammu and Kashmir", "Ladakh",
+        "Andaman and Nicobar Islands", "Lakshadweep", "Puducherry",
+    ):
+        assert required_region in states
+
+    # Dynamic budget estimate tests: 2 -> 3 -> 5 -> 2 days, travellers, destination, preferences
+    est2 = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Jaipur", "destination_state": "Rajasthan", "days": 2, "travellers_count": 2, "origin_city": "Mumbai"},
+        headers=headers,
+    ).json()
+    est3 = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Jaipur", "destination_state": "Rajasthan", "days": 3, "travellers_count": 2, "origin_city": "Mumbai"},
+        headers=headers,
+    ).json()
+    est5 = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Jaipur", "destination_state": "Rajasthan", "days": 5, "travellers_count": 2, "origin_city": "Mumbai"},
+        headers=headers,
+    ).json()
+    est2_again = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Jaipur", "destination_state": "Rajasthan", "days": 2, "travellers_count": 2, "origin_city": "Mumbai"},
+        headers=headers,
+    ).json()
+    assert est2["total_estimated_inr"] < est3["total_estimated_inr"] < est5["total_estimated_inr"]
+    assert est2_again["total_estimated_inr"] == est2["total_estimated_inr"]
+    assert est2["fixed_cost_inr"] == est5["fixed_cost_inr"] > 0
+
+    est_4trav = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Jaipur", "destination_state": "Rajasthan", "days": 3, "travellers_count": 4, "origin_city": "Mumbai"},
+        headers=headers,
+    ).json()
+    assert est_4trav["total_estimated_inr"] > est3["total_estimated_inr"]
+
+    est_ladakh = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Leh", "destination_state": "Ladakh", "days": 3, "travellers_count": 2, "origin_city": "Mumbai"},
+        headers=headers,
+    ).json()
+    assert est_ladakh["total_estimated_inr"] > est3["total_estimated_inr"]
+
+    est_luxury = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Jaipur", "destination_state": "Rajasthan", "days": 3, "travellers_count": 2, "preferences": "Luxury resort"},
+        headers=headers,
+    ).json()
+    est_budget = client.post(
+        "/api/v1/trips/estimate",
+        json={"destination": "Jaipur", "destination_state": "Rajasthan", "days": 3, "travellers_count": 2, "preferences": "Budget hostel"},
+        headers=headers,
+    ).json()
+    assert est_luxury["total_estimated_inr"] > est_budget["total_estimated_inr"]
+
+    # Create trip with destination_state & coords and verify persisted budget + reopen + duration reduction
+    saved_trip = client.post(
+        "/api/v1/trips",
+        json={
+            "title": "Ladakh Expedition",
+            "destination": "Leh",
+            "destination_state": "Ladakh",
+            "destination_latitude": 34.1526,
+            "destination_longitude": 77.5771,
+            "days": 5,
+            "travellers_count": 2,
+        },
+        headers=headers,
+    )
+    assert saved_trip.status_code == 201
+    sid = saved_trip.json()["id"]
+    reopened = client.get(f"/api/v1/trips/{sid}", headers=headers).json()
+    assert reopened["destination_state"] == "Ladakh"
+    assert reopened["destination_latitude"] == 34.1526
+    assert reopened["budget_inr"] == reopened["pricing_breakdown"]["total_estimated_inr"]
+
+    reduced = client.patch(f"/api/v1/trips/{sid}", json={"days": 2}, headers=headers).json()
+    assert reduced["days"] == 2
+    assert reduced["budget_inr"] < reopened["budget_inr"]
+    client.delete(f"/api/v1/trips/{sid}", headers=headers)
+
+    route_res = client.post(
+        "/api/v1/locations/route",
+        json={
+            "waypoints": [
+                {"latitude": 12.9507, "longitude": 77.5848, "name": "Lalbagh"},
+                {"latitude": 12.9764, "longitude": 77.5929, "name": "Cubbon Park"},
+            ]
+        },
+        headers=headers,
+    )
+    assert route_res.status_code == 200
+    route_data = route_res.json()
+    assert route_data["total_distance_km"] > 0
+    assert route_data["total_duration_minutes"] > 0
+    assert route_data["mode"] in ("road", "straight_line_estimate")
+
+    client.delete(f"/api/v1/trips/{trip_id}", headers=headers)

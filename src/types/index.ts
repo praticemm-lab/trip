@@ -40,6 +40,23 @@ export interface TwoFactorVerifyResponse {
   message: string;
 }
 
+export interface OcrCandidate {
+  name: string;
+  category: PlaceCategory;
+  confidence: number;
+  raw_line: string;
+  verified_address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface OcrExtractResponse {
+  engine: string;
+  candidates: OcrCandidate[];
+  raw_text_lines: string[];
+  note?: string | null;
+}
+
 export interface Place {
   id: number;
   trip_id: number;
@@ -65,7 +82,33 @@ export interface ItineraryItem {
   duration_minutes: number;
   latitude?: number | null;
   longitude?: number | null;
+  distance_from_prev_km?: number | null;
+  travel_time_minutes?: number | null;
+  route_mode?: string | null;
   notes?: string | null;
+}
+
+export interface PricingBreakdown {
+  travellers_count: number;
+  days: number;
+  stay_inr: number;
+  food_inr: number;
+  local_transport_inr: number;
+  intercity_travel_inr: number;
+  transportation_cost_inr?: number;
+  entry_fees_inr: number;
+  daily_cost_inr?: number;
+  daily_expenses_total_inr?: number;
+  fixed_cost_inr?: number;
+  destination_tier?: string;
+  preference_tier?: string;
+  total_estimated_inr: number;
+  estimated_min_inr?: number;
+  estimated_max_inr?: number;
+  per_person_inr: number;
+  budget_inr?: number | null;
+  budget_delta_inr?: number | null;
+  fee_basis: string;
 }
 
 export interface Trip {
@@ -73,12 +116,24 @@ export interface Trip {
   user_id: number;
   title: string;
   destination: string;
+  destination_state?: string | null;
+  destination_latitude?: number | null;
+  destination_longitude?: number | null;
   days: number;
+  travellers_count: number;
+  origin_city?: string | null;
+  origin_latitude?: number | null;
+  origin_longitude?: number | null;
+  travel_mode?: 'driving' | 'walking' | 'cycling' | null;
+  vehicle_mileage_kmpl?: number | null;
+  fuel_price_inr?: number | null;
   status: TripStatus;
   start_date?: string | null;
   end_date?: string | null;
   budget_inr?: number | null;
   preferences?: string | null;
+  scheduling_warnings?: string | null;
+  pricing_breakdown?: PricingBreakdown | null;
   places: Place[];
   itinerary_items: ItineraryItem[];
   created_at: string;
@@ -97,20 +152,56 @@ export interface NotificationItem {
 export interface LocationSearchItem {
   name: string;
   display_name: string;
+  state?: string | null;
   latitude: number;
   longitude: number;
   provider: string;
 }
 
+export interface ReverseGeocodeResponse {
+  display_name: string;
+  locality?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country_code: string;
+  latitude: number;
+  longitude: number;
+  within_india: boolean;
+  provider: string;
+}
+
+export interface RouteLeg {
+  from_index: number;
+  to_index: number;
+  distance_km: number;
+  duration_minutes: number;
+  mode: string;
+}
+
+export interface RouteResponse {
+  mode: string;
+  travel_mode?: string;
+  provider: string;
+  total_distance_km: number;
+  straight_line_km?: number;
+  total_duration_minutes: number;
+  legs: RouteLeg[];
+  geometry: Array<[number, number]>;
+}
+
 export interface NearbyPlaceItem {
   external_id: string;
   name: string;
-  category: PlaceCategory;
+  category: string;
   address: string;
   latitude: number;
   longitude: number;
   distance_km: number;
   provider: string;
+  rating?: number | null;
+  opening_hours?: string | null;
+  phone?: string | null;
+  google_maps_url?: string | null;
 }
 
 export interface NearbySearchResponse {

@@ -58,15 +58,26 @@ def generate_recovery_codes(count: int = 8) -> list[str]:
     return codes
 
 
-def create_access_token(user_id: int, email: str) -> str:
+def create_access_token(user_id: int, email: str, jti: Optional[str] = None) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     payload: Dict[str, Any] = {
         "sub": str(user_id),
         "email": email,
         "scope": "access",
+        "jti": jti or secrets.token_hex(16),
         "exp": expire,
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
+
+
+def issue_access_session(db: Any, user_id: int, email: str) -> str:
+    """Create a tracked UserSession row (20-min inactivity & logout revocation) and return its JWT."""
+    from app.models.models import UserSession
+
+    jti = secrets.token_hex(16)
+    db.add(UserSession(user_id=user_id, jti=jti, revoked=False))
+    db.commit()
+    return create_access_token(user_id, email, jti=jti)
 
 
 def create_challenge_token(user_id: int, email: str, purpose: str = "login_2fa") -> str:

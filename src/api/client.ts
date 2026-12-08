@@ -80,6 +80,9 @@ export async function apiRequest<T>(
       (data && typeof data.detail === 'string' && data.detail) ||
       (data && typeof data.message === 'string' && data.message) ||
       `Request failed (${response.status})`;
+    if (response.status === 401 && useAuth && getStoredToken()) {
+      window.dispatchEvent(new CustomEvent('raahi:unauthorized', { detail: message }));
+    }
     throw new ApiError(response.status, message);
   }
 

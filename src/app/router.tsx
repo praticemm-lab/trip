@@ -7,6 +7,7 @@ import { Explore } from '@/pages/public/Explore';
 import { Features } from '@/pages/public/Features';
 import { About } from '@/pages/public/About';
 import { Contact } from '@/pages/public/Contact';
+import { PrivacyPolicy } from '@/pages/public/PrivacyPolicy';
 
 import { Register } from '@/pages/auth/Register';
 import { Login } from '@/pages/auth/Login';
@@ -47,6 +48,7 @@ export const AppRouter: React.FC = () => {
       <Route path="/features" element={<Features />} />
       <Route path="/about" element={<About />} />
       <Route path="/contact" element={<Contact />} />
+      <Route path="/privacy" element={<PrivacyPolicy />} />
 
       {/* Authentication */}
       <Route path="/register" element={<Register />} />

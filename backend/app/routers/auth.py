@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user
+from app.core.deps import INACTIVITY_TIMEOUT_SECONDS, bearer_scheme, get_current_user
+from app.core.security import decode_token
 from app.database.session import get_db
-from app.models.models import User
+from app.models.models import User, UserSession
 from app.schemas.schemas import (
     LoginChallengeResponse,
     LoginRequest,
@@ -34,3 +36,24 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.post("/ping")
+def ping_session(_current_user: User = Depends(get_current_user)):
+    return {"ok": True, "inactivity_timeout_seconds": INACTIVITY_TIMEOUT_SECONDS}
+
+
+@router.post("/logout")
+def logout_session(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+):
+    if credentials and credentials.credentials:
+        payload = decode_token(credentials.credentials, expected_scope="access")
+        if payload and payload.get("jti"):
+            sess = db.query(UserSession).filter(UserSession.jti == payload["jti"]).first()
+            if sess:
+                sess.revoked = True
+                db.add(sess)
+                db.commit()
+    return {"ok": True}

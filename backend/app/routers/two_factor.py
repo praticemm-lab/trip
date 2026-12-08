@@ -3,7 +3,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.core.deps import bearer_scheme, get_current_user
-from app.core.security import create_access_token, decode_token, verify_password
+from app.core.security import decode_token, issue_access_session, verify_password
 from app.database.session import get_db
 from app.models.models import RecoveryCode, User
 from app.schemas.schemas import (
@@ -89,7 +89,7 @@ def verify_two_factor_setup(
 ):
     user, is_registration = _resolve_setup_user(payload.setup_token, credentials, db)
     recovery_codes = verify_and_enable_totp(db, user, payload.code)
-    access_token = create_access_token(user.id, user.email) if is_registration else None
+    access_token = issue_access_session(db, user.id, user.email) if is_registration else None
     return {
         "totp_enabled": True,
         "recovery_codes": recovery_codes,
@@ -116,7 +116,7 @@ def verify_two_factor_login(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found.")
 
     verify_login_totp_or_recovery(db, user, payload.code)
-    access_token = create_access_token(user.id, user.email)
+    access_token = issue_access_session(db, user.id, user.email)
     return {
         "access_token": access_token,
         "token_type": "bearer",
@@ -145,6 +145,7 @@ def reset_two_factor(
     if not verify_password(payload.password, current_user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect password.")
     current_user.totp_enabled = False
+    current_user.totp_secret_encrypted = None
     current_user.last_totp_timestep = None
     db.add(current_user)
     db.commit()

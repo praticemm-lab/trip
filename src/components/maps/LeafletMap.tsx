@@ -25,6 +25,7 @@ interface LeafletMapProps {
   markers: MapMarkerPoint[];
   originPoint?: MapOriginPoint | null;
   drawRoutesByDay?: boolean;
+  routeGeometry?: Array<[number, number]>;
   selectedMarkerId?: string | number | null;
   onSelectMarker?: (id: string | number) => void;
   height?: string;
@@ -42,6 +43,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   markers,
   originPoint = null,
   drawRoutesByDay = false,
+  routeGeometry = [],
   selectedMarkerId = null,
   onSelectMarker,
   height = '540px',
@@ -124,6 +126,14 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         .addTo(group);
     }
 
+    if (routeGeometry.length > 1) {
+      L.polyline(routeGeometry, {
+        color: '#1F5C5B',
+        weight: 4,
+        opacity: 0.9,
+      }).addTo(group);
+    }
+
     if (drawRoutesByDay && validMarkers.length > 1) {
       const byDay = new Map<number, MapMarkerPoint[]>();
       validMarkers.forEach((m) => {
@@ -179,6 +189,9 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
           ${m.sublabel ? `<div style="color:#6B6B70;font-size:12px;margin-top:2px">${m.sublabel}</div>` : ''}
         </div>`
       );
+      if (isSelected) {
+        marker.openPopup();
+      }
       if (onSelectMarker) {
         marker.on('click', () => onSelectMarker(m.id));
       }
@@ -203,7 +216,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         map.setView([centerLat, centerLng], zoom);
       }
     }
-  }, [markers, originPoint, drawRoutesByDay, selectedMarkerId, centerLat, centerLng, zoom, onSelectMarker]);
+  }, [markers, originPoint, drawRoutesByDay, routeGeometry, selectedMarkerId, centerLat, centerLng, zoom, onSelectMarker]);
 
   return (
     <div

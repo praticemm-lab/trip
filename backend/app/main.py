@@ -12,11 +12,50 @@ settings = get_settings()
 
 def _ensure_migrations() -> None:
     insp = inspect(engine)
+    if insp.has_table("users"):
+        user_cols = {c["name"] for c in insp.get_columns("users")}
+        user_migrations = [
+            ("date_of_birth", "ALTER TABLE users ADD COLUMN date_of_birth VARCHAR(16)"),
+            ("privacy_policy_version", "ALTER TABLE users ADD COLUMN privacy_policy_version VARCHAR(32)"),
+            ("privacy_policy_accepted_at", "ALTER TABLE users ADD COLUMN privacy_policy_accepted_at DATETIME"),
+        ]
+        with engine.begin() as conn:
+            for col_name, ddl in user_migrations:
+                if col_name not in user_cols:
+                    conn.execute(text(ddl))
+
     if insp.has_table("trips"):
         cols = {c["name"] for c in insp.get_columns("trips")}
-        if "end_date" not in cols:
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE trips ADD COLUMN end_date VARCHAR(32)"))
+        migrations = [
+            ("end_date", "ALTER TABLE trips ADD COLUMN end_date VARCHAR(32)"),
+            ("travellers_count", "ALTER TABLE trips ADD COLUMN travellers_count INTEGER NOT NULL DEFAULT 2"),
+            ("origin_city", "ALTER TABLE trips ADD COLUMN origin_city VARCHAR(120)"),
+            ("scheduling_warnings", "ALTER TABLE trips ADD COLUMN scheduling_warnings TEXT"),
+            ("destination_state", "ALTER TABLE trips ADD COLUMN destination_state VARCHAR(120)"),
+            ("destination_latitude", "ALTER TABLE trips ADD COLUMN destination_latitude FLOAT"),
+            ("destination_longitude", "ALTER TABLE trips ADD COLUMN destination_longitude FLOAT"),
+            ("origin_latitude", "ALTER TABLE trips ADD COLUMN origin_latitude FLOAT"),
+            ("origin_longitude", "ALTER TABLE trips ADD COLUMN origin_longitude FLOAT"),
+            ("travel_mode", "ALTER TABLE trips ADD COLUMN travel_mode VARCHAR(24) DEFAULT 'driving'"),
+            ("vehicle_mileage_kmpl", "ALTER TABLE trips ADD COLUMN vehicle_mileage_kmpl FLOAT"),
+            ("fuel_price_inr", "ALTER TABLE trips ADD COLUMN fuel_price_inr FLOAT"),
+        ]
+        with engine.begin() as conn:
+            for col_name, ddl in migrations:
+                if col_name not in cols:
+                    conn.execute(text(ddl))
+
+    if insp.has_table("itinerary_items"):
+        item_cols = {c["name"] for c in insp.get_columns("itinerary_items")}
+        item_migrations = [
+            ("distance_from_prev_km", "ALTER TABLE itinerary_items ADD COLUMN distance_from_prev_km FLOAT"),
+            ("travel_time_minutes", "ALTER TABLE itinerary_items ADD COLUMN travel_time_minutes INTEGER"),
+            ("route_mode", "ALTER TABLE itinerary_items ADD COLUMN route_mode VARCHAR(32)"),
+        ]
+        with engine.begin() as conn:
+            for col_name, ddl in item_migrations:
+                if col_name not in item_cols:
+                    conn.execute(text(ddl))
 
 
 @asynccontextmanager

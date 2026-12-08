@@ -21,12 +21,20 @@ ISSUER_NAME = "RAAHI Travel Planner"
 
 
 def generate_totp_setup(db: Session, user: User) -> dict:
-    """Generate and encrypt a fresh TOTP secret and QR code for Google Authenticator setup."""
-    secret = pyotp.random_base32()
-    user.totp_secret_encrypted = encrypt_totp_secret(secret)
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    """Return existing pending TOTP secret (if any) or generate a fresh one for Google Authenticator setup."""
+    secret: str | None = None
+    if not user.totp_enabled and user.totp_secret_encrypted:
+        try:
+            secret = decrypt_totp_secret(user.totp_secret_encrypted)
+        except Exception:
+            secret = None
+
+    if not secret:
+        secret = pyotp.random_base32()
+        user.totp_secret_encrypted = encrypt_totp_secret(secret)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
 
     totp = pyotp.TOTP(secret)
     otpauth_uri = totp.provisioning_uri(name=user.email, issuer_name=ISSUER_NAME)
@@ -67,13 +75,19 @@ def _verify_totp_code_with_replay_guard(db: Session, user: User, code: str) -> N
             detail="Enter a valid 6-digit verification code from Google Authenticator.",
         )
 
-    secret = decrypt_totp_secret(user.totp_secret_encrypted)
+    try:
+        secret = decrypt_totp_secret(user.totp_secret_encrypted)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authenticator key could not be verified. Please sign in again to re-link Google Authenticator.",
+        ) from exc
     totp = pyotp.TOTP(secret)
     now_ts = int(time.time())
     current_step = now_ts // totp.interval
 
     matched_step = None
-    for offset in (-1, 0, 1):
+    for offset in (0, -1, 1, -2, 2):
         candidate_step = current_step + offset
         if totp.verify(cleaned, for_time=candidate_step * totp.interval, valid_window=0):
             matched_step = candidate_step

@@ -1,10 +1,11 @@
+from datetime import date, datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.config.settings import get_settings
 from app.core.security import (
-    create_access_token,
     create_challenge_token,
+    decrypt_totp_secret,
     hash_password,
     verify_password,
 )
@@ -24,8 +25,32 @@ def enforce_india_eligibility(country_code: str) -> str:
     return normalized
 
 
+def _validate_adult_dob(dob: date) -> date:
+    today = datetime.now(timezone.utc).date()
+    if dob > today or dob.year < 1900:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid date of birth.",
+        )
+    age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+    if age < 18:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You must be at least 18 years old to create a RAAHI account.",
+        )
+    return dob
+
+
 def register_user(db: Session, payload: RegisterRequest) -> tuple[User, str]:
     enforce_india_eligibility(payload.country_code)
+
+    if not payload.accepted_privacy_policy:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You must accept the RAAHI Privacy Policy to create an account.",
+        )
+
+    dob = _validate_adult_dob(payload.date_of_birth)
 
     if payload.password != payload.confirm_password:
         raise HTTPException(
@@ -49,6 +74,9 @@ def register_user(db: Session, payload: RegisterRequest) -> tuple[User, str]:
         timezone=settings.DEFAULT_TIMEZONE,
         currency=settings.DEFAULT_CURRENCY,
         totp_enabled=False,
+        date_of_birth=dob.isoformat(),
+        privacy_policy_version=payload.privacy_policy_version.strip(),
+        privacy_policy_accepted_at=datetime.now(timezone.utc),
     )
     db.add(user)
     db.commit()
@@ -84,21 +112,34 @@ def authenticate_credentials(db: Session, email: str, password: str, country_cod
             detail="Account is not eligible for the India-only rollout.",
         )
 
-    if user.totp_enabled:
-        challenge_token = create_challenge_token(user.id, user.email, purpose="login_2fa")
-        return {
-            "requires_2fa": True,
-            "challenge_token": challenge_token,
-            "access_token": None,
-            "user": None,
-            "message": "Enter the 6-digit code from Google Authenticator to continue.",
-        }
+    if user.totp_enabled and user.totp_secret_encrypted:
+        try:
+            decrypt_totp_secret(user.totp_secret_encrypted)
+            challenge_token = create_challenge_token(user.id, user.email, purpose="login_2fa")
+            return {
+                "requires_2fa": True,
+                "requires_2fa_setup": False,
+                "challenge_token": challenge_token,
+                "setup_token": None,
+                "access_token": None,
+                "user": None,
+                "message": "Enter the 6-digit code from Google Authenticator to continue.",
+            }
+        except Exception:
+            # Secret was encrypted with an older key; require fresh 2FA setup
+            user.totp_enabled = False
+            user.totp_secret_encrypted = None
+            user.last_totp_timestep = None
+            db.add(user)
+            db.commit()
 
-    access_token = create_access_token(user.id, user.email)
+    setup_token = create_challenge_token(user.id, user.email, purpose="setup_2fa")
     return {
-        "requires_2fa": False,
+        "requires_2fa": True,
+        "requires_2fa_setup": True,
         "challenge_token": None,
-        "access_token": access_token,
-        "user": user,
-        "message": "Signed in successfully.",
+        "setup_token": setup_token,
+        "access_token": None,
+        "user": None,
+        "message": "Complete Google Authenticator 2FA setup to sign in.",
     }

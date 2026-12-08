@@ -1,10 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, MapPin, LocateFixed, Search, Navigation } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, MapPin, LocateFixed, Search, Navigation, RefreshCw, ExternalLink } from 'lucide-react';
 import { AppNavbar } from '@/components/navigation/AppNavbar';
 import { LeafletMap, MapMarkerPoint } from '@/components/maps/LeafletMap';
 import { StatusBanner } from '@/components/common/StatusBanner';
 import { tripService } from '@/services/tripService';
 import { LocationSearchItem, NearbyPlaceItem, PlaceCategory, Trip } from '@/types';
+import { buildGoogleMapsPlaceUrl } from '@/utils/googleMaps';
+
+const NEARBY_CATEGORIES = [
+  'All', 'Landmark', 'Food', 'Museum', 'Nature', 'Market',
+  'Fuel', 'Hotel', 'Hospital', 'Pharmacy', 'ATM', 'Parking',
+] as const;
+
+function toTripPlaceCategory(cat: string): PlaceCategory {
+  if (cat === 'Food' || cat === 'Restaurant') return 'Food';
+  if (cat === 'Museum') return 'Museum';
+  if (cat === 'Nature') return 'Nature';
+  if (cat === 'Market') return 'Market';
+  return 'Landmark';
+}
 
 export const NearbyPlaces: React.FC = () => {
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -12,8 +26,8 @@ export const NearbyPlaces: React.FC = () => {
 
   const [permissionState, setPermissionState] = useState<'prompt' | 'granted' | 'denied'>('prompt');
   const [origin, setOrigin] = useState<{ lat: number; lon: number; label: string } | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(5);
-  const [category, setCategory] = useState<'All' | PlaceCategory>('All');
+  const [radiusKm, setRadiusKm] = useState<number>(15);
+  const [category, setCategory] = useState<string>('All');
 
   const [manualQuery, setManualQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationSearchItem[]>([]);
@@ -23,6 +37,10 @@ export const NearbyPlaces: React.FC = () => {
   const [providerLabel, setProviderLabel] = useState<string>('');
   const [googleConfigured, setGoogleConfigured] = useState<boolean>(false);
   const [loadingNearby, setLoadingNearby] = useState(false);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [addingPlaceId, setAddingPlaceId] = useState<string | null>(null);
+  const [addedPlaceIds, setAddedPlaceIds] = useState<Set<string>>(new Set());
+  const nearbySeqRef = useRef(0);
 
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,17 +56,24 @@ export const NearbyPlaces: React.FC = () => {
   }, []);
 
   const loadNearbyForCoords = async (lat: number, lon: number, rad: number, cat: string) => {
+    const seq = ++nearbySeqRef.current;
     setLoadingNearby(true);
     setError(null);
+    setSelectedPlaceId(null);
     try {
       const res = await tripService.findNearbyPlaces(lat, lon, rad, cat);
+      if (nearbySeqRef.current !== seq) return;
       setNearbyPlaces(res.places);
       setProviderLabel(res.provider);
       setGoogleConfigured(res.google_places_configured);
     } catch (err) {
+      if (nearbySeqRef.current !== seq) return;
+      setNearbyPlaces([]);
       setError(err instanceof Error ? err.message : 'Unable to fetch nearby places.');
     } finally {
-      setLoadingNearby(false);
+      if (nearbySeqRef.current === seq) {
+        setLoadingNearby(false);
+      }
     }
   };
 
@@ -67,17 +92,37 @@ export const NearbyPlaces: React.FC = () => {
     }
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lon = Number(pos.coords.longitude.toFixed(6));
         setPermissionState('granted');
+        setNearbyPlaces([]);
+        setSelectedPlaceId(null);
         setOrigin({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lon: Number(pos.coords.longitude.toFixed(6)),
-          label: 'Your Current Location',
+          lat,
+          lon,
+          label: 'Detected Location',
         });
+        try {
+          const rev = await tripService.reverseGeocode(lat, lon);
+          const niceLabel = [rev.locality, rev.city, rev.state].filter(Boolean).join(', ') || rev.display_name;
+          setOrigin({ lat, lon, label: niceLabel });
+          if (!rev.within_india) {
+            setError('Your current GPS coordinates appear outside India. You can search any Indian city below.');
+          }
+        } catch {
+          // Keep coordinates if reverse geocoding fails
+        }
       },
-      () => {
+      (geoErr) => {
         setPermissionState('denied');
-        setError('Location permission was denied. Enter your Indian city or neighbourhood manually below.');
+        if (geoErr.code === geoErr.PERMISSION_DENIED) {
+          setError('Location permission was denied. Enter your Indian city or neighbourhood manually below.');
+        } else if (geoErr.code === geoErr.TIMEOUT) {
+          setError('Location request timed out. Please retry or enter your Indian city manually below.');
+        } else {
+          setError('Your current location is unavailable. Enter your Indian city or neighbourhood manually below.');
+        }
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -85,11 +130,15 @@ export const NearbyPlaces: React.FC = () => {
 
   const handleManualSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (manualQuery.trim().length < 2) return;
+    const cleaned = manualQuery.trim().replace(/\s+/g, ' ');
+    if (cleaned.length < 2) {
+      setError('Enter at least 2 characters for an Indian city, locality, or landmark.');
+      return;
+    }
     setSearchingLocation(true);
     setError(null);
     try {
-      const results = await tripService.searchLocations(manualQuery.trim());
+      const results = await tripService.searchLocations(cleaned);
       setSearchResults(results);
       if (results.length === 0) {
         setError('No matching Indian location found. Try adding the city or state name.');
@@ -102,10 +151,13 @@ export const NearbyPlaces: React.FC = () => {
   };
 
   const handleSelectOrigin = (item: LocationSearchItem) => {
+    setNearbyPlaces([]);
+    setSelectedPlaceId(null);
+    const hasDistinctState = item.state && item.state.trim().toLowerCase() !== item.name.trim().toLowerCase();
     setOrigin({
       lat: item.latitude,
       lon: item.longitude,
-      label: item.name,
+      label: hasDistinctState ? `${item.name}, ${item.state}` : item.name,
     });
     setSearchResults([]);
     setManualQuery(item.name);
@@ -144,22 +196,26 @@ export const NearbyPlaces: React.FC = () => {
     setMessage(null);
     setError(null);
     if (!selectedTripId) {
-      setError('Create a trip first to add nearby places.');
+      setError('Create or select a trip first to add nearby places.');
       return;
     }
+    setAddingPlaceId(place.external_id);
     try {
       await tripService.addPlace(Number(selectedTripId), {
         name: place.name,
-        category: place.category,
+        category: toTripPlaceCategory(place.category),
         neighborhood: place.address,
         source: 'nearby',
         latitude: place.latitude,
         longitude: place.longitude,
         notes: `${place.distance_km} km from ${origin?.label || 'origin'} (${place.provider})`,
       });
+      setAddedPlaceIds((prev) => new Set(prev).add(place.external_id));
       setMessage(`Added "${place.name}" (${place.distance_km} km away) to your selected trip.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to add place.');
+    } finally {
+      setAddingPlaceId(null);
     }
   };
 
@@ -270,15 +326,26 @@ export const NearbyPlaces: React.FC = () => {
           </div>
         )}
         {error && (
-          <div style={{ marginBottom: '1rem' }}>
-            <StatusBanner variant="error">{error}</StatusBanner>
+          <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1 }}>
+              <StatusBanner variant="error">{error}</StatusBanner>
+            </div>
+            {origin && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void loadNearbyForCoords(origin.lat, origin.lon, radiusKm, category)}
+              >
+                <RefreshCw size={14} /> Retry
+              </button>
+            )}
           </div>
         )}
 
         {/* Radius & Category Controls */}
         <div className="card" style={{ padding: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {(['All', 'Landmark', 'Food', 'Museum', 'Nature', 'Market'] as const).map((c) => (
+            {NEARBY_CATEGORIES.map((c) => (
               <button
                 key={c}
                 type="button"
@@ -337,11 +404,24 @@ export const NearbyPlaces: React.FC = () => {
                     <span className="text-mono">Google Places API key unset · Using OSM Overpass</span>
                   )}
                 </div>
-                {nearbyPlaces.map((p, idx) => (
+                {nearbyPlaces.map((p, idx) => {
+                  const isSelected = selectedPlaceId === p.external_id;
+                  const isAdding = addingPlaceId === p.external_id;
+                  const isAdded = addedPlaceIds.has(p.external_id);
+                  return (
                   <div
                     key={p.external_id}
                     className="card"
-                    style={{ padding: '1.125rem', display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center' }}
+                    onClick={() => setSelectedPlaceId(p.external_id)}
+                    style={{
+                      padding: '1.125rem',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '1rem',
+                      alignItems: 'center',
+                      cursor: 'pointer',
+                      borderColor: isSelected ? 'var(--color-accent)' : undefined,
+                    }}
                   >
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
@@ -355,13 +435,41 @@ export const NearbyPlaces: React.FC = () => {
                       <div className="text-muted" style={{ fontSize: '0.8125rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         <MapPin size={13} /> {p.address}
                       </div>
+                      {(p.opening_hours || p.phone) && (
+                        <div className="text-muted" style={{ fontSize: '0.75rem', marginTop: '0.2rem' }}>
+                          {p.opening_hours ? `Hours: ${p.opening_hours}` : ''}
+                          {p.opening_hours && p.phone ? ' · ' : ''}
+                          {p.phone ? `Tel: ${p.phone}` : ''}
+                        </div>
+                      )}
                     </div>
 
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleAddToTrip(p)} style={{ flexShrink: 0 }}>
-                      <Plus size={15} /> Add
-                    </button>
+                    <div style={{ display: 'flex', gap: '0.35rem', flexShrink: 0 }}>
+                      <a
+                        href={p.google_maps_url || buildGoogleMapsPlaceUrl({ latitude: p.latitude, longitude: p.longitude, label: p.name })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Open in Google Maps"
+                      >
+                        <ExternalLink size={14} /> Maps
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={isAdding || isAdded}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleAddToTrip(p);
+                        }}
+                      >
+                        <Plus size={15} /> {isAdded ? 'Added' : isAdding ? 'Adding...' : 'Add'}
+                      </button>
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </>
             )}
           </div>
@@ -372,6 +480,8 @@ export const NearbyPlaces: React.FC = () => {
               zoom={origin ? 13 : 5}
               markers={markers}
               originPoint={originMapPoint}
+              selectedMarkerId={selectedPlaceId}
+              onSelectMarker={(id) => setSelectedPlaceId(String(id))}
               height="560px"
             />
           </div>

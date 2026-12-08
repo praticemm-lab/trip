@@ -42,4 +42,4 @@ class SlidingWindowRateLimiter:
         self._lockouts.pop(key, None)
 
 
-otp_rate_limiter = SlidingWindowRateLimiter(max_attempts=5, window_seconds=300, lockout_seconds=300)
+otp_rate_limiter = SlidingWindowRateLimiter(max_attempts=5, window_seconds=900, lockout_seconds=900)

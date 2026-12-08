@@ -1,11 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, GripVertical, RefreshCw, Save, Trash2, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, GripVertical, RefreshCw, Save, Trash2, RotateCcw } from 'lucide-react';
 import { AppNavbar } from '@/components/navigation/AppNavbar';
 import { LeafletMap, MapMarkerPoint, getDayColor } from '@/components/maps/LeafletMap';
 import { StatusBanner } from '@/components/common/StatusBanner';
 import { tripService } from '@/services/tripService';
 import { ItineraryItem, Trip } from '@/types';
+import { formatIndianDate } from '@/utils/format';
+import { buildGoogleMapsDirectionsUrl, buildGoogleMapsPlaceUrl, buildSegmentedGoogleMapsDayUrls } from '@/utils/googleMaps';
+
+function getDayDateLabel(startDate: string | null | undefined, dayNum: number): string | null {
+  if (!startDate) return null;
+  const parts = startDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (dayNum - 1)));
+  const iso = dt.toISOString().slice(0, 10);
+  return formatIndianDate(iso);
+}
 
 const DEFAULT_SLOTS = ['09:00 AM', '11:30 AM', '01:30 PM', '04:00 PM', '06:30 PM'];
 
@@ -34,6 +45,50 @@ export const ItineraryView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const routeRecalcSeqRef = useRef(0);
+
+  const recalculateDayRoutes = async (nextItems: ItineraryItem[], activeTrip: Trip | null) => {
+    if (!activeTrip) return;
+    const seq = ++routeRecalcSeqRef.current;
+    const mode = activeTrip.travel_mode === 'walking' || activeTrip.travel_mode === 'cycling' ? activeTrip.travel_mode : 'driving';
+    const updated = [...nextItems];
+    let changed = false;
+
+    for (let dayNum = 1; dayNum <= activeTrip.days; dayNum++) {
+      const dayIndices = updated
+        .map((it, idx) => ({ it, idx }))
+        .filter(({ it }) => it.day_number === dayNum && it.latitude != null && it.longitude != null);
+      if (dayIndices.length === 0) continue;
+      const firstIdx = dayIndices[0].idx;
+      updated[firstIdx] = { ...updated[firstIdx], distance_from_prev_km: 0, travel_time_minutes: 0 };
+      if (dayIndices.length < 2) continue;
+
+      try {
+        const res = await tripService.calculateRoute(
+          dayIndices.map(({ it }) => ({ latitude: it.latitude!, longitude: it.longitude!, name: it.title })),
+          mode
+        );
+        if (routeRecalcSeqRef.current !== seq) return;
+        res.legs.forEach((leg) => {
+          const target = dayIndices[leg.to_index];
+          if (target) {
+            updated[target.idx] = {
+              ...updated[target.idx],
+              distance_from_prev_km: leg.distance_km,
+              travel_time_minutes: leg.duration_minutes,
+              route_mode: leg.mode,
+            };
+            changed = true;
+          }
+        });
+      } catch {
+        // Keep existing leg estimates if routing fails
+      }
+    }
+    if (changed && routeRecalcSeqRef.current === seq) {
+      setItems(updated);
+    }
+  };
 
   useEffect(() => {
     if (!tripId) return;
@@ -73,19 +128,23 @@ export const ItineraryView: React.FC = () => {
     const next = [...items];
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
-    setItems(normalizeDayOrderAndSlots(next));
+    const normalized = normalizeDayOrderAndSlots(next);
+    setItems(normalized);
+    void recalculateDayRoutes(normalized, trip);
   };
 
   const changeDay = (index: number, nextDay: number) => {
-    setItems((prev) =>
-      normalizeDayOrderAndSlots(
-        prev.map((it, idx) => (idx === index ? { ...it, day_number: nextDay } : it))
-      )
+    const normalized = normalizeDayOrderAndSlots(
+      items.map((it, idx) => (idx === index ? { ...it, day_number: nextDay } : it))
     );
+    setItems(normalized);
+    void recalculateDayRoutes(normalized, trip);
   };
 
   const removeItem = (index: number) => {
-    setItems((prev) => normalizeDayOrderAndSlots(prev.filter((_, idx) => idx !== index)));
+    const normalized = normalizeDayOrderAndSlots(items.filter((_, idx) => idx !== index));
+    setItems(normalized);
+    void recalculateDayRoutes(normalized, trip);
   };
 
   const handleDropOn = (targetIdx: number) => {
@@ -93,8 +152,10 @@ export const ItineraryView: React.FC = () => {
     const next = [...items];
     const [dragged] = next.splice(dragIndex, 1);
     next.splice(targetIdx, 0, dragged);
-    setItems(normalizeDayOrderAndSlots(next));
+    const normalized = normalizeDayOrderAndSlots(next);
+    setItems(normalized);
     setDragIndex(null);
+    void recalculateDayRoutes(normalized, trip);
   };
 
   const handleSave = async () => {
@@ -118,6 +179,8 @@ export const ItineraryView: React.FC = () => {
       const saved = await tripService.saveItinerary(trip.id, payload);
       setItems(saved);
       setSavedItems(saved);
+      const refreshed = await tripService.getTrip(trip.id);
+      setTrip(refreshed);
       setSuccess('Itinerary changes saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save itinerary.');
@@ -135,6 +198,8 @@ export const ItineraryView: React.FC = () => {
       const generated = await tripService.generateItinerary(trip.id);
       setItems(generated);
       setSavedItems(generated);
+      const refreshed = await tripService.getTrip(trip.id);
+      setTrip(refreshed);
       setSuccess('Generated a fresh day-wise itinerary.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to regenerate itinerary.');
@@ -168,7 +233,8 @@ export const ItineraryView: React.FC = () => {
           >
             <div>
               <div className="text-muted" style={{ fontSize: '0.8125rem' }}>
-                <Link to="/trips">My Trips</Link> / <Link to={`/trips/${trip.id}/planner`}>{trip.title}</Link> /{' '}
+                <Link to="/trips">My Trips</Link> / <Link to={`/trips/${trip.id}`}>{trip.title}</Link> /{' '}
+                <Link to={`/trips/${trip.id}/planner`}>Planner</Link> /{' '}
                 <span style={{ color: 'var(--color-accent)' }}>Itinerary</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.2rem' }}>
@@ -239,6 +305,19 @@ export const ItineraryView: React.FC = () => {
                 const dayEntries = items
                   .map((it, globalIdx) => ({ it, globalIdx }))
                   .filter(({ it }) => it.day_number === dayNum);
+                const dayDate = getDayDateLabel(trip.start_date, dayNum);
+                const dayDistanceKm = Number(
+                  dayEntries.reduce((acc, { it }) => acc + (it.distance_from_prev_km || 0), 0).toFixed(2)
+                );
+                const dayTravelMins = dayEntries.reduce((acc, { it }) => acc + (it.travel_time_minutes || 0), 0);
+                const mode = trip.travel_mode === 'walking' || trip.travel_mode === 'cycling' ? trip.travel_mode : 'driving';
+                const dayStops = [
+                  ...(dayNum === 1 && (trip.origin_latitude != null || trip.origin_city)
+                    ? [{ latitude: trip.origin_latitude, longitude: trip.origin_longitude, label: trip.origin_city || undefined }]
+                    : []),
+                  ...dayEntries.map(({ it }) => ({ latitude: it.latitude, longitude: it.longitude, label: it.title })),
+                ];
+                const dayRouteUrls = buildSegmentedGoogleMapsDayUrls(dayStops, mode);
 
                 return (
                   <section key={dayNum} className="card" style={{ overflow: 'hidden' }}>
@@ -249,10 +328,12 @@ export const ItineraryView: React.FC = () => {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
                         backgroundColor: 'var(--color-bg)',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
                         <span
                           style={{
                             width: '10px',
@@ -261,11 +342,27 @@ export const ItineraryView: React.FC = () => {
                             backgroundColor: getDayColor(dayNum),
                           }}
                         />
-                        <h2 className="h-3" style={{ margin: 0 }}>Day {dayNum}</h2>
+                        <h2 className="h-3" style={{ margin: 0 }}>
+                          Day {dayNum}{dayDate ? ` · ${dayDate}` : ''}
+                        </h2>
+                        <span className="text-mono" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
+                          {dayEntries.length} {dayEntries.length === 1 ? 'stop' : 'stops'}
+                          {dayDistanceKm > 0 ? ` · ${dayDistanceKm} km (${dayTravelMins} min transit)` : ''}
+                        </span>
                       </div>
-                      <span className="text-mono" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-                        {dayEntries.length} {dayEntries.length === 1 ? 'stop' : 'stops'}
-                      </span>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {dayRouteUrls.map((seg) => (
+                          <a
+                            key={seg.url}
+                            href={seg.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <ExternalLink size={13} /> {seg.label}
+                          </a>
+                        ))}
+                      </div>
                     </div>
 
                     {dayEntries.length === 0 ? (
@@ -274,7 +371,25 @@ export const ItineraryView: React.FC = () => {
                       </div>
                     ) : (
                       <div>
-                        {dayEntries.map(({ it, globalIdx }) => (
+                        {dayEntries.map(({ it, globalIdx }, dayIdx) => {
+                          const prevStop = dayIdx > 0 ? dayEntries[dayIdx - 1].it : null;
+                          const matchedPlace = trip.places.find((p) => p.id === it.place_id);
+                          const legUrl = prevStop
+                            ? buildGoogleMapsDirectionsUrl(
+                                { latitude: prevStop.latitude, longitude: prevStop.longitude, label: prevStop.title },
+                                { latitude: it.latitude, longitude: it.longitude, label: it.title },
+                                [],
+                                mode
+                              )
+                            : dayNum === 1 && (trip.origin_latitude != null || trip.origin_city)
+                              ? buildGoogleMapsDirectionsUrl(
+                                  { latitude: trip.origin_latitude, longitude: trip.origin_longitude, label: trip.origin_city || undefined },
+                                  { latitude: it.latitude, longitude: it.longitude, label: it.title },
+                                  [],
+                                  mode
+                                )
+                              : buildGoogleMapsPlaceUrl({ latitude: it.latitude, longitude: it.longitude, label: it.title });
+                          return (
                           <div
                             key={`${it.title}-${globalIdx}`}
                             draggable
@@ -297,11 +412,29 @@ export const ItineraryView: React.FC = () => {
                                 <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>{it.title}</div>
                                 <div className="text-mono" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
                                   {it.time_slot} · {it.duration_minutes}m · {it.category}
+                                  {it.distance_from_prev_km && it.distance_from_prev_km > 0
+                                    ? ` · ${it.distance_from_prev_km} km (${it.travel_time_minutes || 0} min ${it.route_mode === 'road' ? 'road' : 'est.'})`
+                                    : ''}
                                 </div>
+                                {(matchedPlace?.neighborhood || it.notes) && (
+                                  <div className="text-muted" style={{ fontSize: '0.75rem', marginTop: '0.15rem' }}>
+                                    {matchedPlace?.neighborhood || it.notes}
+                                  </div>
+                                )}
                               </div>
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+                              <a
+                                href={legUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-ghost btn-sm"
+                                title="Directions in Google Maps"
+                                style={{ padding: '0.25rem 0.4rem', fontSize: '0.75rem' }}
+                              >
+                                <ExternalLink size={13} />
+                              </a>
                               <select
                                 aria-label={`Move ${it.title} to day`}
                                 className="select"
@@ -342,7 +475,8 @@ export const ItineraryView: React.FC = () => {
                               </button>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </section>

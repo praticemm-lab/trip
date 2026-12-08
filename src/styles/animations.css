@@ -49,8 +49,45 @@
   animation: pulseSoft 1.8s ease-in-out infinite;
 }
 
+@keyframes routeFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
 .animate-spin {
   animation: spinSlow 0.9s linear infinite;
+}
+
+.card-lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter,
+  .page-fade-enter,
+  .animate-pulse-soft,
+  .animate-spin {
+    animation: none !important;
+  }
+  .card-lift,
+  .card-lift:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+.leaflet-interactive[stroke-dasharray] {
+  animation: routeFlow 1.6s linear infinite;
+}
+
+.card {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
