@@ -1,10 +1,10 @@
-import React, { Suspense, lazy } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { ShieldCheck, MapPin, Camera, Server, Lock, Trash2, Mail, FileText, type LucideIcon } from 'lucide-react';
 import { PublicNavbar } from '@/components/navigation/PublicNavbar';
 import { PublicFooter } from '@/components/navigation/PublicFooter';
-
-const OneDayWorld = lazy(() => import('@/components/3d/OneDayWorld'));
+import { CartographyBackdrop } from '@/components/3d/CartographyBackdrop';
 
 export const PRIVACY_POLICY_VERSION = '2026-12-v1';
 
@@ -134,31 +134,47 @@ export const PrivacyPolicy: React.FC = () => {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <PublicNavbar />
+      <CartographyBackdrop />
 
-      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.45 }}>
-        <Suspense fallback={null}>
-          <OneDayWorld />
-        </Suspense>
-      </div>
-
-      <main style={{ flex: 1, paddingTop: '6.5rem', paddingBottom: '4rem', position: 'relative', zIndex: 2 }}>
+      <main style={{ flex: 1, paddingTop: '6.75rem', paddingBottom: '4rem', position: 'relative', zIndex: 2 }}>
         <div className="container" style={{ maxWidth: '880px' }}>
           <div className="card" style={{ padding: '2rem', marginBottom: '1.5rem', boxShadow: 'var(--shadow-md)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.65rem' }}>
               <span className="eyebrow">Privacy Policy</span>
-              <span className="badge badge-accent text-mono">Version {PRIVACY_POLICY_VERSION}</span>
+              <span className="badge badge-amber text-mono">Version {PRIVACY_POLICY_VERSION}</span>
             </div>
             <h1 className="h-1" style={{ margin: '0 0 0.75rem' }}>How RAAHI handles your data</h1>
-            <p className="text-lead" style={{ margin: 0 }}>
+            <p className="text-lead" style={{ margin: '0 0 1.25rem' }}>
               This policy explains in plain English what information RAAHI collects, how location and uploaded screenshots work, and how your account is protected.
             </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+              {SECTIONS.map((s) => (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  className="badge"
+                  style={{ textDecoration: 'none', border: '1px solid var(--color-border)' }}
+                >
+                  {s.title.split('.')[0]}
+                </a>
+              ))}
+            </div>
           </div>
 
           <div style={{ display: 'grid', gap: '1.125rem' }}>
             {SECTIONS.map((section) => {
               const Icon = section.icon;
               return (
-                <section key={section.id} id={section.id} className="card" style={{ padding: '1.5rem' }}>
+                <motion.section
+                  key={section.id}
+                  id={section.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.35 }}
+                  className="card"
+                  style={{ padding: '1.5rem' }}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
                     <div
                       style={{
@@ -191,7 +207,7 @@ export const PrivacyPolicy: React.FC = () => {
                       ))}
                     </ul>
                   )}
-                </section>
+                </motion.section>
               );
             })}
           </div>

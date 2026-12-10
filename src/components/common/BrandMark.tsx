@@ -16,7 +16,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 28, showSubtitle = 
         aria-hidden="true"
         style={{ flexShrink: 0 }}
       >
-        <rect width="32" height="32" rx="6" fill="#1F5C5B" />
+        <rect width="32" height="32" rx="7" fill="#143E3D" />
         <path
           d="M8.5 22.5L13.5 9.5L18.5 18L23 11.5"
           stroke="#FAF9F6"
@@ -24,7 +24,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 28, showSubtitle = 
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="23" cy="11.5" r="2.2" fill="#E8F0EF" />
+        <circle cx="23" cy="11.5" r="2.3" fill="#C68B3C" />
       </svg>
       <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.05 }}>
         <span

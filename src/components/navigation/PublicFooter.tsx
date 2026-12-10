@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Compass } from 'lucide-react';
 import { BrandMark } from '@/components/common/BrandMark';
 
 export const PublicFooter: React.FC = () => {
@@ -15,7 +15,7 @@ export const PublicFooter: React.FC = () => {
         zIndex: 2,
         backgroundColor: 'var(--color-bg-secondary)',
         borderTop: '1px solid var(--color-border)',
-        padding: '3.25rem 0 2.25rem',
+        padding: '3.5rem 0 2.25rem',
         marginTop: 'auto',
       }}
     >
@@ -23,24 +23,33 @@ export const PublicFooter: React.FC = () => {
         <div
           className="footer-grid"
           style={{
-            paddingBottom: '2rem',
+            paddingBottom: '2.25rem',
             borderBottom: '1px solid var(--color-border-strong)',
           }}
         >
           <div>
-            <BrandMark size={26} />
-            <p className="text-muted" style={{ marginTop: '0.875rem', maxWidth: '380px', marginBottom: 0 }}>
-              Plan your trip day by day.
+            <BrandMark size={28} showSubtitle />
+            <p className="text-muted" style={{ marginTop: '0.875rem', maxWidth: '340px', marginBottom: '0.85rem' }}>
+              Editorial day-wise trip planning for India — real road routing, OCR screenshot extraction, INR cost estimates, and Google Authenticator security.
             </p>
+            <span className="badge badge-amber text-mono">
+              <Compass size={12} /> India (IN) · IST · INR ₹
+            </span>
           </div>
 
           <div>
-            <h4 className="eyebrow" style={{ margin: '0 0 0.75rem' }}>Pages</h4>
+            <h4 className="eyebrow" style={{ margin: '0 0 0.75rem' }}>Explore</h4>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.45rem' }}>
               <li><Link to="/" className="text-muted" style={{ textDecoration: 'none' }}>Home</Link></li>
-              <li><Link to="/explore" className="text-muted" style={{ textDecoration: 'none' }}>Explore</Link></li>
-              <li><Link to="/features" className="text-muted" style={{ textDecoration: 'none' }}>Features</Link></li>
+              <li><Link to="/explore" className="text-muted" style={{ textDecoration: 'none' }}>Explore Destinations</Link></li>
+              <li><Link to="/features" className="text-muted" style={{ textDecoration: 'none' }}>Platform Features</Link></li>
               <li><Link to="/about" className="text-muted" style={{ textDecoration: 'none' }}>About Us</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="eyebrow" style={{ margin: '0 0 0.75rem' }}>Support &amp; Legal</h4>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.45rem' }}>
               <li><Link to="/contact" className="text-muted" style={{ textDecoration: 'none' }}>Contact</Link></li>
               <li><Link to="/privacy" className="text-muted" style={{ textDecoration: 'none' }}>Privacy Policy</Link></li>
             </ul>
@@ -73,6 +82,7 @@ export const PublicFooter: React.FC = () => {
           }}
         >
           <span>© 2026 RAAHI – Smart Travel Planner.</span>
+          <span className="text-mono" style={{ fontSize: '0.75rem' }}>BCS586 · APS College of Engineering, Bengaluru</span>
         </div>
       </div>
     </footer>

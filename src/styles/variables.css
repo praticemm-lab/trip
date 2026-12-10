@@ -14,8 +14,12 @@
 
   --color-accent: #1f5c5b;
   --color-accent-hover: #174a49;
+  --color-deep-teal: #143e3d;
   --color-accent-tint: #e8f0ef;
   --color-accent-contrast: #ffffff;
+  --color-amber: #c68b3c;
+  --color-amber-soft: #faf3e4;
+  --gradient-teal: linear-gradient(135deg, #143e3d 0%, #1f5c5b 55%, #2b7b79 100%);
 
   --color-success: #3d7a57;
   --color-success-tint: #ebf4ee;

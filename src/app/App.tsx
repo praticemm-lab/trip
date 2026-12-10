@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { MotionConfig } from 'motion/react';
 import { AppProviders } from '@/app/providers';
 import { AppRouter } from '@/app/router';
 
@@ -34,9 +35,11 @@ const ScrollResetHandler: React.FC = () => {
 const PageFadeWrapper: React.FC = () => {
   const { pathname } = useLocation();
   return (
-    <div key={pathname} className="page-fade-enter">
-      <AppRouter />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div key={pathname} className="page-fade-enter">
+        <AppRouter />
+      </div>
+    </MotionConfig>
   );
 };
 

@@ -57,10 +57,10 @@ export const PublicNavbar: React.FC = () => {
           }}
         >
           <Link to="/" style={{ textDecoration: 'none' }}>
-            <BrandMark size={28} />
+            <BrandMark size={30} showSubtitle />
           </Link>
 
-          <nav aria-label="Primary navigation" className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '1.75rem' }}>
+          <nav aria-label="Primary navigation" className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '1.85rem' }}>
             {navItems.map((item) => (
               <NavLink
                 key={item.to}

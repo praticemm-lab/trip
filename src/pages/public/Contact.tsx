@@ -1,14 +1,14 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HelpCircle, MapPin, Send } from 'lucide-react';
+import { motion } from 'motion/react';
+import { HelpCircle, MapPin, Send, ShieldCheck } from 'lucide-react';
 import { PublicNavbar } from '@/components/navigation/PublicNavbar';
 import { PublicFooter } from '@/components/navigation/PublicFooter';
 import { NextPageBanner } from '@/components/navigation/NextPageBanner';
+import { CartographyBackdrop } from '@/components/3d/CartographyBackdrop';
 import { StatusBanner } from '@/components/common/StatusBanner';
 import { MagneticButton } from '@/components/animations/MagneticButton';
 import { authService } from '@/services/authService';
-
-const OneDayWorld = lazy(() => import('@/components/3d/OneDayWorld'));
 
 export const Contact: React.FC = () => {
   const [name, setName] = useState('');
@@ -72,21 +72,16 @@ export const Contact: React.FC = () => {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <PublicNavbar />
+      <CartographyBackdrop />
 
-      <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', opacity: 0.45 }}>
-        <Suspense fallback={null}>
-          <OneDayWorld />
-        </Suspense>
-      </div>
-
-      <main style={{ flex: 1, paddingTop: '6.5rem', paddingBottom: '2rem', position: 'relative', zIndex: 2 }}>
+      <main style={{ flex: 1, paddingTop: '6.75rem', paddingBottom: '2rem', position: 'relative', zIndex: 2 }}>
         <div className="container">
           <div className="grid-2" style={{ gap: '3rem', alignItems: 'start' }}>
             <div>
-              <span className="eyebrow">Contact</span>
-              <h1 className="h-1" style={{ margin: '0.4rem 0 1rem' }}>Let's talk.</h1>
+              <span className="badge badge-amber text-mono" style={{ marginBottom: '0.5rem' }}>Contact</span>
+              <h1 className="h-1" style={{ margin: '0.25rem 0 1rem' }}>Let's talk.</h1>
               <p className="text-lead" style={{ marginBottom: '2rem' }}>
-                Send a message using the form and it will be saved directly to the database.
+                Send a message using the form and it will be saved directly to the database for review.
               </p>
 
               <div style={{ display: 'grid', gap: '1rem' }}>
@@ -98,7 +93,7 @@ export const Contact: React.FC = () => {
                       Check the FAQ for cost calculations, login, and backup codes.
                     </p>
                     <Link to="/features" style={{ color: 'var(--color-accent)', fontSize: '0.85rem', fontWeight: 500 }}>
-                      View Features & FAQ →
+                      View Features &amp; FAQ →
                     </Link>
                   </div>
                 </div>
@@ -115,10 +110,29 @@ export const Contact: React.FC = () => {
                     </Link>
                   </div>
                 </div>
+
+                <div className="card" style={{ padding: '1.25rem', display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+                  <ShieldCheck size={20} style={{ color: 'var(--color-amber)', flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <div style={{ fontWeight: 500, marginBottom: '0.25rem' }}>Privacy &amp; data requests</div>
+                    <p className="text-muted" style={{ margin: '0 0 0.6rem', fontSize: '0.85rem' }}>
+                      Use this form to request data access, corrections, or account deletion.
+                    </p>
+                    <Link to="/privacy" style={{ color: 'var(--color-accent)', fontSize: '0.85rem', fontWeight: 500 }}>
+                      Read Privacy Policy →
+                    </Link>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="card" style={{ padding: '2rem', boxShadow: 'var(--shadow-md)' }}>
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.08 }}
+              className="card"
+              style={{ padding: '2rem', boxShadow: 'var(--shadow-md)' }}
+            >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                 <h2 className="h-3" style={{ margin: 0 }}>Send a message</h2>
                 <span
@@ -204,7 +218,7 @@ export const Contact: React.FC = () => {
                   {loading ? 'Sending...' : 'Send message'}
                 </MagneticButton>
               </form>
-            </div>
+            </motion.div>
           </div>
         </div>
 

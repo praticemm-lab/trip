@@ -1,14 +1,39 @@
+# Dependencies & build outputs
 node_modules/
 dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Environment & secrets (keep *.example tracked)
 .env
-.env.local
+.env.*
+!.env.example
 backend/.env
-backend/__pycache__/
-backend/**/__pycache__/
-backend/*.db
-backend/*.sqlite3
-backend/.venv/
+backend/.env.*
+!backend/.env.example
+*.pem
+*.key
+
+# Databases & local state
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Python virtualenvs & caches
+.venv/
 venv/
+backend/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
 .pytest_cache/
-*.pyc
+
+# OS & editor files
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/

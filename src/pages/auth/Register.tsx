@@ -166,12 +166,12 @@ export const Register: React.FC = () => {
             required
           />
           {computedAge !== null && computedAge >= 0 && computedAge < 18 && (
-            <span style={{ fontSize: '0.78rem', color: 'var(--color-danger, #b42318)', marginTop: '0.25rem' }}>
+            <span style={{ fontSize: '0.78rem', color: 'var(--color-error)', marginTop: '0.25rem' }}>
               You must be at least 18 years old to register on RAAHI.
             </span>
           )}
           {computedAge === -1 && (
-            <span style={{ fontSize: '0.78rem', color: 'var(--color-danger, #b42318)', marginTop: '0.25rem' }}>
+            <span style={{ fontSize: '0.78rem', color: 'var(--color-error)', marginTop: '0.25rem' }}>
               Date of birth cannot be in the future.
             </span>
           )}

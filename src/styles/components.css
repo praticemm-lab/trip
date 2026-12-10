@@ -71,12 +71,12 @@
 
 .btn-pill-glow {
   border-radius: var(--radius-full);
-  background: linear-gradient(135deg, #1f5c5b 0%, #2b7b79 100%);
+  background: var(--gradient-teal);
   color: #ffffff;
   padding: 0.875rem 1.85rem;
   font-size: 1rem;
   font-weight: 500;
-  box-shadow: 0 8px 22px rgba(31, 92, 91, 0.35);
+  box-shadow: 0 8px 22px rgba(20, 62, 61, 0.32);
   transition:
     transform 200ms ease-out,
     box-shadow 200ms ease-out,
@@ -84,8 +84,14 @@
 }
 
 .btn-pill-glow:hover:not(:disabled) {
-  box-shadow: 0 12px 32px rgba(31, 92, 91, 0.52), 0 0 0 4px rgba(255, 209, 161, 0.28);
-  filter: brightness(1.06);
+  box-shadow: 0 12px 32px rgba(20, 62, 61, 0.45), 0 0 0 4px rgba(198, 139, 60, 0.22);
+  filter: brightness(1.05);
+}
+
+.badge-amber {
+  background-color: var(--color-amber-soft);
+  color: #8f6020;
+  border: 1px solid rgba(198, 139, 60, 0.28);
 }
 
 .btn-sm {
