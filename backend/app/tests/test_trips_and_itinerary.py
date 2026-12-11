@@ -1,4 +1,6 @@
 import os
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import pyotp
 from fastapi.testclient import TestClient
 
@@ -69,6 +71,10 @@ def test_haversine_distance_accuracy():
     assert 2.5 < dist < 4.5
 
 
+def _ist_date(offset_days: int) -> str:
+    return (datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=offset_days)).isoformat()
+
+
 def test_trip_dates_reorganisation_pricing_and_delete():
     headers = _get_auth_headers()
 
@@ -92,22 +98,22 @@ def test_trip_dates_reorganisation_pricing_and_delete():
             "title": "Invalid Dates",
             "destination": "Jaipur",
             "days": 3,
-            "start_date": "2026-12-15",
-            "end_date": "2026-12-10",
+            "start_date": _ist_date(10),
+            "end_date": _ist_date(5),
         },
         headers=headers,
     )
     assert bad_trip.status_code == 400
 
-    # 2. Valid date range computes days=4 (Dec 10..13)
+    # 2. Valid date range computes days=4 (today+5..today+8)
     trip_res = client.post(
         "/api/v1/trips",
         json={
             "title": "Jaipur Heritage",
             "destination": "Jaipur",
             "days": 1,
-            "start_date": "2026-12-10",
-            "end_date": "2026-12-13",
+            "start_date": _ist_date(5),
+            "end_date": _ist_date(8),
             "budget_inr": 18000,
         },
         headers=headers,
@@ -145,10 +151,10 @@ def test_trip_dates_reorganisation_pricing_and_delete():
     assert len(gen.json()) == 4
     assert any(item["day_number"] == 4 for item in gen.json())
 
-    # 7. Reduce end_date to 2 days (Dec 10..11) -> all 4 stops must be reorganised into Days 1..2, not dropped!
+    # 7. Reduce end_date to 2 days -> all 4 stops must be reorganised into Days 1..2, not dropped!
     upd = client.patch(
         f"/api/v1/trips/{trip_id}",
-        json={"start_date": "2026-12-10", "end_date": "2026-12-11"},
+        json={"start_date": _ist_date(5), "end_date": _ist_date(6)},
         headers=headers,
     )
     assert upd.status_code == 200
