@@ -547,6 +547,7 @@ export function createApiRouter() {
           vehicleMileageKmpl: body.vehicle_mileage_kmpl,
           fuelPriceInr: body.fuel_price_inr,
           preferences: body.preferences,
+          includeStay: typeof body.include_stay === 'boolean' ? body.include_stay : null,
         })
       );
     })

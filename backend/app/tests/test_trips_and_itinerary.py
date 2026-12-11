@@ -456,3 +456,44 @@ def test_round_trip_fuel_cost():
     )
     assert est["intercity_travel_inr"] == 52
     assert "round-trip fuel" in est["fee_basis"]
+
+
+def test_local_trip_excludes_stay_by_default():
+    from app.services.trip_service import calculate_pricing_estimate
+
+    local = calculate_pricing_estimate(
+        days=3,
+        travellers_count=2,
+        destination="ACS College of Engineering",
+        origin_city="Subramanyapura",
+        travel_mode="bike",
+        route_distance_km=11.47,
+        vehicle_mileage_kmpl=45.0,
+        fuel_price_inr=102.0,
+    )
+    assert local["is_local_trip"] is True
+    assert local["stay_inr"] == 0
+    assert local["destination_tier"] == "Local trip - no hotel stay included"
+
+    long_trip = calculate_pricing_estimate(
+        days=3,
+        travellers_count=2,
+        destination="Jaipur",
+        origin_city="Delhi",
+        travel_mode="car",
+        route_distance_km=400.0,
+    )
+    assert long_trip["is_local_trip"] is False
+    assert long_trip["stay_inr"] > 0
+
+    local_with_stay = calculate_pricing_estimate(
+        days=3,
+        travellers_count=2,
+        destination="ACS College of Engineering",
+        origin_city="Subramanyapura",
+        travel_mode="bike",
+        route_distance_km=11.47,
+        include_stay=True,
+    )
+    assert local_with_stay["is_local_trip"] is True
+    assert local_with_stay["stay_inr"] > 0

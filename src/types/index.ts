@@ -102,6 +102,7 @@ export interface PricingBreakdown {
   fixed_cost_inr?: number;
   destination_tier?: string;
   preference_tier?: string;
+  is_local_trip?: boolean;
   total_estimated_inr: number;
   estimated_min_inr?: number;
   estimated_max_inr?: number;

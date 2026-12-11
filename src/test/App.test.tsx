@@ -179,4 +179,41 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     expect(est.intercity_travel_inr).toBe(52);
     expect(est.fee_basis).toMatch(/round-trip fuel/i);
   });
+
+  it('excludes hotel stay for local trips <= 50 km unless includeStay=true', () => {
+    const local = calculatePricingEstimate({
+      days: 3,
+      travellersCount: 2,
+      destination: 'ACS College of Engineering',
+      originCity: 'Subramanyapura',
+      travelMode: 'bike',
+      routeDistanceKm: 11.47,
+      vehicleMileageKmpl: 45,
+      fuelPriceInr: 102,
+    });
+    expect(local.is_local_trip).toBe(true);
+    expect(local.stay_inr).toBe(0);
+
+    const longTrip = calculatePricingEstimate({
+      days: 3,
+      travellersCount: 2,
+      destination: 'Jaipur',
+      originCity: 'Delhi',
+      travelMode: 'car',
+      routeDistanceKm: 400,
+    });
+    expect(longTrip.is_local_trip).toBe(false);
+    expect(longTrip.stay_inr).toBeGreaterThan(0);
+
+    const localWithStay = calculatePricingEstimate({
+      days: 3,
+      travellersCount: 2,
+      destination: 'ACS College of Engineering',
+      originCity: 'Subramanyapura',
+      travelMode: 'bike',
+      routeDistanceKm: 11.47,
+      includeStay: true,
+    });
+    expect(localWithStay.stay_inr).toBeGreaterThan(0);
+  });
 });

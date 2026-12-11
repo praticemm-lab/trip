@@ -105,6 +105,7 @@ export const CreateTrip: React.FC = () => {
   const [titleManuallyEdited, setTitleManuallyEdited] = useState(Boolean(initialDest));
   const [budgetInr, setBudgetInr] = useState('');
   const [budgetManuallyEdited, setBudgetManuallyEdited] = useState(false);
+  const [includeStayOverride, setIncludeStayOverride] = useState<boolean | null>(null);
   const [estimate, setEstimate] = useState<PricingBreakdown | null>(null);
   const [estimatingBudget, setEstimatingBudget] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -163,6 +164,13 @@ export const CreateTrip: React.FC = () => {
     };
   }, [originCoords, destinationCoords, originCity, destination]);
 
+  const isLocalRoute = Boolean(routeInfo?.total_distance_km != null && routeInfo.total_distance_km <= 50);
+  const includeStay = includeStayOverride ?? !isLocalRoute;
+
+  useEffect(() => {
+    setIncludeStayOverride(null);
+  }, [isLocalRoute]);
+
   // Dynamic backend budget estimation
   useEffect(() => {
     const diff = computeDaysInclusive(startDate, endDate);
@@ -186,6 +194,7 @@ export const CreateTrip: React.FC = () => {
           start_date: startDate || undefined,
           end_date: endDate || undefined,
           preferences: preferences.trim() || undefined,
+          include_stay: includeStay,
         });
         if (estimateSeqRef.current === seq) {
           setEstimate(res);
@@ -202,7 +211,7 @@ export const CreateTrip: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [
     days, startDate, endDate, todayStr, travellersCount, destination, destinationState,
-    originCity, travelMode, routeInfo, mileageKmpl, fuelPriceInr, preferences, budgetManuallyEdited,
+    originCity, travelMode, routeInfo, mileageKmpl, fuelPriceInr, preferences, budgetManuallyEdited, includeStay,
   ]);
 
   const handleLookupOrigin = async (overrideQuery?: string) => {
@@ -464,6 +473,7 @@ export const CreateTrip: React.FC = () => {
         end_date: endDate || undefined,
         budget_inr: budgetInr ? Number(budgetInr) : undefined,
         preferences: preferences.trim() || undefined,
+        include_stay: includeStay,
       });
       navigate(`/trips/${created.id}/planner`);
     } catch (err) {
@@ -963,6 +973,22 @@ export const CreateTrip: React.FC = () => {
                 }}
               />
             </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={includeStay}
+                onChange={(e) => setIncludeStayOverride(e.target.checked)}
+              />
+              <span>Include hotel stay</span>
+            </label>
+            {(estimate?.is_local_trip || isLocalRoute) && !includeStay && (
+              <span className="text-muted" style={{ fontSize: '0.78rem' }}>
+                Local trip detected - hotel stay not included.
+              </span>
+            )}
           </div>
 
           {estimate && (

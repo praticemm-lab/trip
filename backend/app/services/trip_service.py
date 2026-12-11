@@ -11,6 +11,8 @@ from app.schemas.schemas import PlaceCreate, TripCreate, TripUpdate
 from app.services.itinerary_service import reorganise_itinerary_for_duration
 from app.services.location_service import geocode_place_accurate, haversine_km, search_locations_india
 
+LOCAL_TRIP_MAX_KM = 50
+
 
 def _destination_cost_factor(destination: str, state: Optional[str]) -> tuple[float, str]:
     haystack = f"{destination} {state or ''}".lower()
@@ -53,6 +55,7 @@ def calculate_pricing_estimate(
     budget_inr: Optional[int] = None,
     route_km: float = 0.0,
     entry_source: Optional[list] = None,
+    include_stay: Optional[bool] = None,
 ) -> dict:
     """Compute a dynamic, transparent INR cost breakdown separating daily costs, transport, and fixed costs."""
     days = max(1, int(days or 1))
@@ -60,11 +63,16 @@ def calculate_pricing_estimate(
     nights = max(0, days - 1)
     rooms = math.ceil(travellers / 2)
 
+    is_local_trip = bool(route_distance_km is not None and route_distance_km <= LOCAL_TRIP_MAX_KM)
+    should_include_stay = include_stay if include_stay is not None else (not is_local_trip)
+
     dest_factor, dest_tier = _destination_cost_factor(destination, destination_state)
     pref_factor, pref_tier = _preference_cost_factor(preferences)
     combined_factor = dest_factor * pref_factor
 
-    stay_inr = round(nights * rooms * 2800 * combined_factor)
+    stay_inr = round(nights * rooms * 2800 * combined_factor) if should_include_stay else 0
+    if is_local_trip and not should_include_stay:
+        dest_tier = "Local trip - no hotel stay included"
     food_inr = round(days * travellers * 950 * combined_factor)
     local_transport_inr = max(round(days * 450 * dest_factor), round(route_km * 18))
 
@@ -122,6 +130,7 @@ def calculate_pricing_estimate(
         "fixed_cost_inr": fixed_total,
         "destination_tier": dest_tier,
         "preference_tier": pref_tier,
+        "is_local_trip": is_local_trip,
         "total_estimated_inr": total_estimated_inr,
         "estimated_min_inr": estimated_min_inr,
         "estimated_max_inr": estimated_max_inr,
@@ -285,6 +294,7 @@ def create_trip(db: Session, user_id: int, payload: TripCreate) -> Trip:
         vehicle_mileage_kmpl=payload.vehicle_mileage_kmpl,
         fuel_price_inr=payload.fuel_price_inr,
         preferences=payload.preferences,
+        include_stay=payload.include_stay,
     )
     final_budget = payload.budget_inr if payload.budget_inr is not None else estimated["total_estimated_inr"]
 

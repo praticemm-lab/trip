@@ -38,6 +38,7 @@ export const tripService = {
     end_date?: string;
     budget_inr?: number;
     preferences?: string;
+    include_stay?: boolean;
   }): Promise<Trip> {
     return apiRequest<Trip>('/trips', {
       method: 'POST',
@@ -58,6 +59,7 @@ export const tripService = {
     start_date?: string;
     end_date?: string;
     preferences?: string;
+    include_stay?: boolean;
   }): Promise<import('@/types').PricingBreakdown> {
     return apiRequest<import('@/types').PricingBreakdown>('/trips/estimate', {
       method: 'POST',

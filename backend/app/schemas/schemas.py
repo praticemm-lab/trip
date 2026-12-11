@@ -215,6 +215,7 @@ class TripCreate(BaseModel):
     end_date: Optional[str] = None
     budget_inr: Optional[int] = Field(default=None, ge=0)
     preferences: Optional[str] = None
+    include_stay: Optional[bool] = None
 
 
 class TripUpdate(BaseModel):
@@ -237,6 +238,7 @@ class TripUpdate(BaseModel):
     end_date: Optional[str] = None
     budget_inr: Optional[int] = Field(default=None, ge=0)
     preferences: Optional[str] = None
+    include_stay: Optional[bool] = None
 
 
 class TripEstimateRequest(BaseModel):
@@ -252,6 +254,7 @@ class TripEstimateRequest(BaseModel):
     start_date: Optional[str] = None
     end_date: Optional[str] = None
     preferences: Optional[str] = None
+    include_stay: Optional[bool] = None
 
 
 class PricingBreakdownOut(BaseModel):
@@ -268,6 +271,7 @@ class PricingBreakdownOut(BaseModel):
     fixed_cost_inr: int = 0
     destination_tier: str = "Standard"
     preference_tier: str = "Balanced"
+    is_local_trip: bool = False
     total_estimated_inr: int
     estimated_min_inr: int = 0
     estimated_max_inr: int = 0

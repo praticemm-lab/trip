@@ -6,6 +6,7 @@ import { HttpError, ItineraryItemRecord, PlaceCategory, PlaceRecord, store, Trip
 const TIME_SLOTS = ['09:00 AM', '11:15 AM', '01:30 PM', '03:45 PM', '06:00 PM', '08:00 PM'];
 const MAX_COMFORTABLE_DAY_MINUTES = 570;
 const MAX_COMFORTABLE_DAY_STOPS = 5;
+export const LOCAL_TRIP_MAX_KM = 50;
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = config.geminiApiKey || process.env.GEMINI_API_KEY;
@@ -91,17 +92,24 @@ export function calculatePricingEstimate(opts: {
   budgetInr?: number | null;
   routeKm?: number;
   entrySource?: Array<{ category: string }>;
+  includeStay?: boolean | null;
 }) {
   const days = Math.max(1, Math.floor(opts.days || 1));
   const travellers = Math.max(1, Math.floor(opts.travellersCount || 2));
   const nights = Math.max(0, days - 1);
   const rooms = Math.ceil(travellers / 2);
 
-  const [destFactor, destTier] = destinationCostFactor(opts.destination || '', opts.destinationState);
+  const isLocalTrip =
+    opts.routeDistanceKm !== null && opts.routeDistanceKm !== undefined && opts.routeDistanceKm <= LOCAL_TRIP_MAX_KM;
+  const shouldIncludeStay =
+    opts.includeStay !== null && opts.includeStay !== undefined ? opts.includeStay : !isLocalTrip;
+
+  const [destFactor, rawDestTier] = destinationCostFactor(opts.destination || '', opts.destinationState);
   const [prefFactor, prefTier] = preferenceCostFactor(opts.preferences);
   const combinedFactor = destFactor * prefFactor;
 
-  const stayInr = Math.round(nights * rooms * 2800 * combinedFactor);
+  const stayInr = shouldIncludeStay ? Math.round(nights * rooms * 2800 * combinedFactor) : 0;
+  const destTier = isLocalTrip && !shouldIncludeStay ? 'Local trip - no hotel stay included' : rawDestTier;
   const foodInr = Math.round(days * travellers * 950 * combinedFactor);
   const localTransportInr = Math.max(Math.round(days * 450 * destFactor), Math.round((opts.routeKm || 0) * 18));
 
@@ -170,6 +178,7 @@ export function calculatePricingEstimate(opts: {
     fixed_cost_inr: fixedTotal,
     destination_tier: destTier,
     preference_tier: prefTier,
+    is_local_trip: isLocalTrip,
     total_estimated_inr: totalEstimatedInr,
     estimated_min_inr: estimatedMinInr,
     estimated_max_inr: estimatedMaxInr,
@@ -336,6 +345,7 @@ export async function createTripForUser(
     end_date?: string | null;
     budget_inr?: number | null;
     preferences?: string | null;
+    include_stay?: boolean | null;
   }
 ) {
   const computedDays = computeDaysFromDates(payload.start_date, payload.end_date);
@@ -387,6 +397,7 @@ export async function createTripForUser(
     vehicleMileageKmpl: payload.vehicle_mileage_kmpl ?? null,
     fuelPriceInr: payload.fuel_price_inr ?? null,
     preferences: payload.preferences || null,
+    includeStay: payload.include_stay ?? null,
   });
 
   const now = new Date().toISOString();
