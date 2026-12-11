@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
+from app.core.rate_limit import contact_rate_limiter, get_client_ip
 from app.core.security import hash_password, verify_password
 from app.database.session import get_db
 from app.models.models import ContactMessage, Notification, User
@@ -88,7 +89,10 @@ def mark_all_notifications_read(
 
 
 @router.post("/contact")
-def submit_contact(payload: ContactRequest, db: Session = Depends(get_db)):
+def submit_contact(payload: ContactRequest, request: Request, db: Session = Depends(get_db)):
+    contact_key = f"contact:{get_client_ip(request)}"
+    contact_rate_limiter.check_allowed(contact_key)
+    contact_rate_limiter.record_failure(contact_key)
     msg = ContactMessage(
         name=payload.name.strip(),
         email=payload.email.lower().strip(),

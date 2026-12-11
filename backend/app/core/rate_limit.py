@@ -1,6 +1,6 @@
 import time
 from collections import defaultdict, deque
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 
 
 class SlidingWindowRateLimiter:
@@ -43,3 +43,12 @@ class SlidingWindowRateLimiter:
 
 
 otp_rate_limiter = SlidingWindowRateLimiter(max_attempts=5, window_seconds=900, lockout_seconds=900)
+login_rate_limiter = SlidingWindowRateLimiter(max_attempts=5, window_seconds=900, lockout_seconds=900)
+contact_rate_limiter = SlidingWindowRateLimiter(max_attempts=10, window_seconds=3600, lockout_seconds=3600)
+
+
+def get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else "unknown"

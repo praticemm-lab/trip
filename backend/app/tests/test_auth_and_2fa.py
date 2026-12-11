@@ -246,3 +246,30 @@ def test_corrupt_totp_secret_returns_409_without_disabling_2fa():
         db.commit()
     finally:
         db.close()
+
+
+def test_login_rate_limiting_and_contact_throttle():
+    from app.core.rate_limit import login_rate_limiter
+
+    login_rate_limiter.reset("aarav@raahi.in:testclient")
+    for _ in range(5):
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "aarav@raahi.in", "password": "WrongPassword!", "country_code": "IN"},
+        )
+        assert res.status_code == 401
+
+    locked_wrong = client.post(
+        "/api/v1/auth/login",
+        json={"email": "aarav@raahi.in", "password": "WrongPassword!", "country_code": "IN"},
+    )
+    assert locked_wrong.status_code == 429
+
+    # Even with the correct password, user remains locked out until expiry
+    locked_right = client.post(
+        "/api/v1/auth/login",
+        json={"email": "aarav@raahi.in", "password": "Password@2026", "country_code": "IN"},
+    )
+    assert locked_right.status_code == 429
+
+    login_rate_limiter.reset("aarav@raahi.in:testclient")

@@ -170,6 +170,8 @@ class SlidingWindowRateLimiter {
 }
 
 export const otpRateLimiter = new SlidingWindowRateLimiter(5, 900, 900);
+export const loginRateLimiter = new SlidingWindowRateLimiter(5, 900, 900);
+export const contactRateLimiter = new SlidingWindowRateLimiter(10, 3600, 3600);
 
 // MOCKED in-memory store (persists for the lifetime of the Node.js process)
 export const store = {

@@ -26,7 +26,15 @@ import {
   verifyLoginTotpOrRecovery,
   verifyPassword,
 } from './security';
-import { findUserByEmail, HttpError, serializeUser, store, UserRecord } from './store';
+import {
+  contactRateLimiter,
+  findUserByEmail,
+  HttpError,
+  loginRateLimiter,
+  serializeUser,
+  store,
+  UserRecord,
+} from './store';
 import {
   addNotification,
   addPlaceToTrip,
@@ -84,6 +92,10 @@ function extractBearerToken(req: Request): string | null {
   const auth = req.headers.authorization;
   if (!auth || !auth.toLowerCase().startsWith('bearer ')) return null;
   return auth.slice(7).trim() || null;
+}
+
+function getClientIp(req: Request): string {
+  return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
 function parsePositiveInt(raw: string | string[] | undefined, label: string): number {
@@ -218,11 +230,15 @@ export function createApiRouter() {
       enforceIndiaEligibility(body.country_code);
       const email = String(body.email || '').toLowerCase().trim();
       const password = String(body.password || '');
+      const rateKey = `${email}:${getClientIp(req)}`;
+      loginRateLimiter.checkAllowed(rateKey);
 
       const user = findUserByEmail(email);
       if (!user || !verifyPassword(password, user.password_hash)) {
+        loginRateLimiter.recordFailure(rateKey);
         throw new HttpError(401, 'Invalid email address or password.');
       }
+      loginRateLimiter.reset(rateKey);
       if (config.enforceIndiaEligibility && user.country_code !== config.allowedCountryCode) {
         throw new HttpError(403, 'Account is not eligible for the India-only rollout.');
       }
@@ -468,6 +484,9 @@ export function createApiRouter() {
   router.post(
     '/contact',
     wrapAsync((req, res) => {
+      const contactKey = `contact:${getClientIp(req)}`;
+      contactRateLimiter.checkAllowed(contactKey);
+      contactRateLimiter.recordFailure(contactKey);
       const body = req.body || {};
       const name = String(body.name || '').trim();
       const email = String(body.email || '').toLowerCase().trim();

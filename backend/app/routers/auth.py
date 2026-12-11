@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.core.deps import INACTIVITY_TIMEOUT_SECONDS, bearer_scheme, get_current_user
+from app.core.rate_limit import get_client_ip, login_rate_limiter
 from app.core.security import decode_token
 from app.database.session import get_db
 from app.models.models import User, UserSession
@@ -29,8 +30,17 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=LoginChallengeResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    return authenticate_credentials(db, payload.email, payload.password, payload.country_code)
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    rate_key = f"{payload.email.lower().strip()}:{get_client_ip(request)}"
+    login_rate_limiter.check_allowed(rate_key)
+    try:
+        result = authenticate_credentials(db, payload.email, payload.password, payload.country_code)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_401_UNAUTHORIZED:
+            login_rate_limiter.record_failure(rate_key)
+        raise
+    login_rate_limiter.reset(rate_key)
+    return result
 
 
 @router.get("/me", response_model=UserOut)
