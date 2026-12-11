@@ -394,3 +394,42 @@ def test_past_dated_trip_can_be_edited_and_completed():
 
     client.delete(f"/api/v1/trips/{past_id}", headers=headers)
     client.delete(f"/api/v1/trips/{upcoming_id}", headers=headers)
+
+
+def test_travel_mode_and_route_distance_pricing():
+    headers = _get_auth_headers("mode@raahi.in", "Mode Tester")
+    base_payload = {
+        "title": "Mode Comparison",
+        "destination": "Mysuru",
+        "destination_state": "Karnataka",
+        "destination_latitude": 12.2958,
+        "destination_longitude": 76.6394,
+        "origin_city": "Bengaluru",
+        "origin_latitude": 12.9716,
+        "origin_longitude": 77.5946,
+        "route_distance_km": 145.0,
+        "days": 2,
+        "travellers_count": 2,
+        "vehicle_mileage_kmpl": 15.0,
+        "fuel_price_inr": 102.0,
+    }
+
+    created_ids = []
+    results = {}
+    for mode in ("walking", "bus", "car"):
+        res = client.post(
+            "/api/v1/trips",
+            json={**base_payload, "travel_mode": mode},
+            headers=headers,
+        )
+        assert res.status_code == 201
+        data = res.json()
+        created_ids.append(data["id"])
+        results[mode] = data["pricing_breakdown"]["intercity_travel_inr"]
+
+    assert results["walking"] == 0
+    assert results["bus"] == 0
+    assert results["car"] > 0
+
+    for tid in created_ids:
+        client.delete(f"/api/v1/trips/{tid}", headers=headers)

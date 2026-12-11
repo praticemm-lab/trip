@@ -38,6 +38,7 @@ def _ensure_migrations() -> None:
             ("origin_latitude", "ALTER TABLE trips ADD COLUMN origin_latitude FLOAT"),
             ("origin_longitude", "ALTER TABLE trips ADD COLUMN origin_longitude FLOAT"),
             ("travel_mode", "ALTER TABLE trips ADD COLUMN travel_mode VARCHAR(24) DEFAULT 'driving'"),
+            ("route_distance_km", "ALTER TABLE trips ADD COLUMN route_distance_km FLOAT"),
             ("vehicle_mileage_kmpl", "ALTER TABLE trips ADD COLUMN vehicle_mileage_kmpl FLOAT"),
             ("fuel_price_inr", "ALTER TABLE trips ADD COLUMN fuel_price_inr FLOAT"),
         ]

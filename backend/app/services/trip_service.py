@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.models import Notification, Place, Trip
 from app.schemas.schemas import PlaceCreate, TripCreate, TripUpdate
 from app.services.itinerary_service import reorganise_itinerary_for_duration
-from app.services.location_service import geocode_place_accurate, search_locations_india
+from app.services.location_service import geocode_place_accurate, haversine_km, search_locations_india
 
 
 def _destination_cost_factor(destination: str, state: Optional[str]) -> tuple[float, str]:
@@ -147,6 +147,24 @@ def compute_pricing_breakdown(trip: Trip) -> dict:
         float(it.distance_from_prev_km or 0.0)
         for it in (trip.itinerary_items or [])
     )
+    route_distance_km = getattr(trip, "route_distance_km", None)
+    if (
+        route_distance_km is None
+        and trip.origin_latitude is not None
+        and trip.origin_longitude is not None
+        and trip.destination_latitude is not None
+        and trip.destination_longitude is not None
+    ):
+        route_distance_km = round(
+            haversine_km(
+                trip.origin_latitude,
+                trip.origin_longitude,
+                trip.destination_latitude,
+                trip.destination_longitude,
+            )
+            * 1.25,
+            2,
+        )
     entry_source = trip.itinerary_items if trip.itinerary_items else (trip.places or [])
     return calculate_pricing_estimate(
         days=trip.days,
@@ -154,6 +172,10 @@ def compute_pricing_breakdown(trip: Trip) -> dict:
         destination=trip.destination,
         destination_state=getattr(trip, "destination_state", None),
         origin_city=getattr(trip, "origin_city", None),
+        travel_mode=getattr(trip, "travel_mode", "driving"),
+        route_distance_km=route_distance_km,
+        vehicle_mileage_kmpl=getattr(trip, "vehicle_mileage_kmpl", None),
+        fuel_price_inr=getattr(trip, "fuel_price_inr", None),
         preferences=trip.preferences,
         budget_inr=trip.budget_inr,
         route_km=route_km,
@@ -242,12 +264,26 @@ def create_trip(db: Session, user_id: int, payload: TripCreate) -> Trip:
     if payload.origin_city and (orig_lat is None or orig_lon is None):
         orig_lat, orig_lon = _resolve_city_coords(payload.origin_city)
 
+    route_distance_km = payload.route_distance_km
+    if (
+        route_distance_km is None
+        and orig_lat is not None
+        and orig_lon is not None
+        and dest_lat is not None
+        and dest_lon is not None
+    ):
+        route_distance_km = round(haversine_km(orig_lat, orig_lon, dest_lat, dest_lon) * 1.25, 2)
+
     estimated = calculate_pricing_estimate(
         days=final_days,
         travellers_count=payload.travellers_count,
         destination=payload.destination.strip(),
         destination_state=payload.destination_state.strip() if payload.destination_state else None,
         origin_city=payload.origin_city.strip() if payload.origin_city else None,
+        travel_mode=payload.travel_mode or "driving",
+        route_distance_km=route_distance_km,
+        vehicle_mileage_kmpl=payload.vehicle_mileage_kmpl,
+        fuel_price_inr=payload.fuel_price_inr,
         preferences=payload.preferences,
     )
     final_budget = payload.budget_inr if payload.budget_inr is not None else estimated["total_estimated_inr"]
@@ -265,6 +301,7 @@ def create_trip(db: Session, user_id: int, payload: TripCreate) -> Trip:
         origin_latitude=orig_lat,
         origin_longitude=orig_lon,
         travel_mode=payload.travel_mode or "driving",
+        route_distance_km=route_distance_km,
         vehicle_mileage_kmpl=payload.vehicle_mileage_kmpl,
         fuel_price_inr=payload.fuel_price_inr,
         status="upcoming",
@@ -324,7 +361,7 @@ def update_trip(db: Session, trip: Trip, payload: TripUpdate) -> Trip:
 
     for field in (
         "title", "destination", "destination_state", "destination_latitude", "destination_longitude",
-        "origin_city", "origin_latitude", "origin_longitude", "travel_mode",
+        "origin_city", "origin_latitude", "origin_longitude", "travel_mode", "route_distance_km",
         "vehicle_mileage_kmpl", "fuel_price_inr",
         "status", "start_date", "end_date", "budget_inr", "preferences", "travellers_count",
     ):
@@ -342,6 +379,7 @@ def update_trip(db: Session, trip: Trip, payload: TripUpdate) -> Trip:
     if "origin_city" in fields_set and not trip.origin_city:
         trip.origin_latitude = None
         trip.origin_longitude = None
+        trip.route_distance_km = None
 
     if "origin_city" in fields_set and trip.origin_city and "origin_latitude" not in fields_set:
         olat, olon = _resolve_city_coords(trip.origin_city)
@@ -380,6 +418,7 @@ def update_trip(db: Session, trip: Trip, payload: TripUpdate) -> Trip:
         or "preferences" in fields_set
         or "origin_city" in fields_set
         or "travel_mode" in fields_set
+        or "route_distance_km" in fields_set
         or "vehicle_mileage_kmpl" in fields_set
         or "fuel_price_inr" in fields_set
     ):

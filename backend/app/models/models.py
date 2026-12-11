@@ -75,6 +75,7 @@ class Trip(Base):
     origin_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     origin_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     travel_mode: Mapped[str | None] = mapped_column(String(24), default="driving", nullable=True)
+    route_distance_km: Mapped[float | None] = mapped_column(Float, nullable=True)
     vehicle_mileage_kmpl: Mapped[float | None] = mapped_column(Float, nullable=True)
     fuel_price_inr: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="upcoming", nullable=False)

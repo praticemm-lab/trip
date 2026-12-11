@@ -208,6 +208,7 @@ class TripCreate(BaseModel):
     origin_latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     origin_longitude: Optional[float] = Field(default=None, ge=-180, le=180)
     travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "walking", "driving", "cycling"]] = "car"
+    route_distance_km: Optional[float] = Field(default=None, ge=0)
     vehicle_mileage_kmpl: Optional[float] = Field(default=None, gt=0, le=200)
     fuel_price_inr: Optional[float] = Field(default=None, gt=0, le=500)
     start_date: Optional[str] = None
@@ -228,6 +229,7 @@ class TripUpdate(BaseModel):
     origin_latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     origin_longitude: Optional[float] = Field(default=None, ge=-180, le=180)
     travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "walking", "driving", "cycling"]] = None
+    route_distance_km: Optional[float] = Field(default=None, ge=0)
     vehicle_mileage_kmpl: Optional[float] = Field(default=None, gt=0, le=200)
     fuel_price_inr: Optional[float] = Field(default=None, gt=0, le=500)
     status: Optional[Literal["upcoming", "draft", "completed"]] = None
@@ -288,6 +290,10 @@ class TripOut(BaseModel):
     origin_city: Optional[str] = None
     origin_latitude: Optional[float] = None
     origin_longitude: Optional[float] = None
+    travel_mode: Optional[str] = "driving"
+    route_distance_km: Optional[float] = None
+    vehicle_mileage_kmpl: Optional[float] = None
+    fuel_price_inr: Optional[float] = None
     travel_mode: Optional[str] = "driving"
     vehicle_mileage_kmpl: Optional[float] = None
     fuel_price_inr: Optional[float] = None
