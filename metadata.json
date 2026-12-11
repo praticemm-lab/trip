@@ -1,0 +1,6 @@
+{
+  "name": "RAAHI — Smart Travel Planner",
+  "description": "RAAHI — AI-Based Smart Trip Planner with Automated Day-Wise Itinerary Generation, OCR Place Extraction, and Interactive Map Visualization.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
