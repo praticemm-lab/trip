@@ -1,5 +1,10 @@
+import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
+MAX_OCR_UPLOAD_BYTES = 8 * 1024 * 1024
+OCR_CHUNK_SIZE = 64 * 1024
 
 from app.core.deps import get_current_user
 from app.database.session import get_db
@@ -51,16 +56,25 @@ async def ocr_extract_places(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please upload a PNG, JPG, or WEBP travel screenshot.",
         )
-    image_bytes = await file.read()
-    if len(image_bytes) > 8 * 1024 * 1024:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Screenshot file must be smaller than 8 MB.",
-        )
+    chunks: list[bytes] = []
+    total_bytes = 0
+    while True:
+        chunk = await file.read(OCR_CHUNK_SIZE)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_OCR_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Screenshot file must be smaller than 8 MB.",
+            )
+        chunks.append(chunk)
+    image_bytes = b"".join(chunks)
     try:
         return extract_places_from_image(image_bytes, file.filename or "screenshot.png", trip.destination)
-    except Exception as exc:
+    except Exception:
+        logger.exception("Failed to process OCR image upload for trip_id=%s", trip_id)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Could not read image file: {exc}",
+            detail="Could not read image file.",
         )

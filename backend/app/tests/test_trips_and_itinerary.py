@@ -497,3 +497,34 @@ def test_local_trip_excludes_stay_by_default():
     )
     assert local_with_stay["is_local_trip"] is True
     assert local_with_stay["stay_inr"] > 0
+
+
+def test_ocr_upload_rejects_oversized_and_invalid_images():
+    headers = _get_auth_headers("ocr@raahi.in", "OCR Tester")
+    trip_res = client.post(
+        "/api/v1/trips",
+        json={"title": "OCR Test Trip", "destination": "Jaipur", "days": 2},
+        headers=headers,
+    )
+    assert trip_res.status_code == 201
+    trip_id = trip_res.json()["id"]
+
+    # > 8 MB upload -> 413
+    oversized = b"\x89PNG\r\n\x1a\n" + (b"0" * (8 * 1024 * 1024 + 1024))
+    res_413 = client.post(
+        f"/api/v1/trips/{trip_id}/places/ocr-extract",
+        files={"file": ("big.png", oversized, "image/png")},
+        headers=headers,
+    )
+    assert res_413.status_code == 413
+
+    # Corrupt image -> 400 with generic message
+    res_400 = client.post(
+        f"/api/v1/trips/{trip_id}/places/ocr-extract",
+        files={"file": ("bad.png", b"not-a-valid-image", "image/png")},
+        headers=headers,
+    )
+    assert res_400.status_code == 400
+    assert res_400.json()["detail"] == "Could not read image file."
+
+    client.delete(f"/api/v1/trips/{trip_id}", headers=headers)

@@ -803,8 +803,12 @@ export function createApiRouter() {
       res.status(err.status).json({ detail: err.message });
       return;
     }
-    const msg = err instanceof Error ? err.message : 'Internal server error';
-    res.status(500).json({ detail: msg });
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({ detail: 'Screenshot file must be smaller than 8 MB.' });
+      return;
+    }
+    console.error('Unhandled API error:', err);
+    res.status(500).json({ detail: 'Internal server error' });
   });
 
   return router;

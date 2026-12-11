@@ -7,6 +7,8 @@ from typing import List
 import numpy as np
 from PIL import Image
 
+Image.MAX_IMAGE_PIXELS = 40_000_000
+
 from app.config.settings import get_settings
 from app.services.location_service import geocode_place_accurate
 
