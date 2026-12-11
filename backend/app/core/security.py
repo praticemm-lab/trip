@@ -13,19 +13,23 @@ from app.config.settings import get_settings
 settings = get_settings()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 ALGORITHM = "HS256"
+DEFAULT_DEV_SECRET_KEY = "raahi-dev-secret-key-change-in-production-32chars"
 
 
 def _get_fernet() -> Fernet:
     """Return a valid Fernet instance using TOTP_ENCRYPTION_KEY or a deterministic dev key derived from SECRET_KEY."""
     raw = (settings.TOTP_ENCRYPTION_KEY or "").strip()
     if raw:
-        try:
-            return Fernet(raw.encode("utf-8"))
-        except Exception:
-            pass
+        return Fernet(raw.encode("utf-8"))
     digest = hashlib.sha256(settings.SECRET_KEY.encode("utf-8")).digest()
     derived_key = base64.urlsafe_b64encode(digest)
     return Fernet(derived_key)
+
+
+def validate_security_startup() -> None:
+    if (settings.ENVIRONMENT or "").strip().lower() == "production" and settings.SECRET_KEY == DEFAULT_DEV_SECRET_KEY:
+        raise RuntimeError("SECRET_KEY must be changed from the default development value in production.")
+    _get_fernet()
 
 
 def hash_password(password: str) -> str:

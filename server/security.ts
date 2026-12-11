@@ -14,10 +14,11 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
 
 export const INACTIVITY_TIMEOUT_SECONDS = 20 * 60;
 const ISSUER_NAME = 'RAAHI Travel Planner';
+export const DEFAULT_DEV_SECRET_KEY = 'raahi-dev-secret-key-change-in-production-32chars';
 
 export const config = {
   appName: process.env.APP_NAME || 'RAAHI - Smart Travel Planner',
-  secretKey: process.env.SECRET_KEY || 'raahi-dev-secret-key-change-in-production-32chars',
+  secretKey: process.env.SECRET_KEY || DEFAULT_DEV_SECRET_KEY,
   totpEncryptionKey: process.env.TOTP_ENCRYPTION_KEY || '',
   accessTokenExpireMinutes: Number(process.env.ACCESS_TOKEN_EXPIRE_MINUTES || 1440),
   challengeTokenExpireMinutes: Number(process.env.CHALLENGE_TOKEN_EXPIRE_MINUTES || 5),
@@ -34,6 +35,13 @@ export const config = {
 function getEncryptionKey(): Buffer {
   const seed = config.totpEncryptionKey.trim() || config.secretKey;
   return crypto.createHash('sha256').update(seed, 'utf8').digest();
+}
+
+export function validateSecurityStartup(): void {
+  const env = (process.env.ENVIRONMENT || '').trim().toLowerCase();
+  if (env === 'production' && config.secretKey === DEFAULT_DEV_SECRET_KEY) {
+    throw new Error('SECRET_KEY must be changed from the default development value in production.');
+  }
 }
 
 export function hashPassword(password: string): string {

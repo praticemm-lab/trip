@@ -242,10 +242,9 @@ export function createApiRouter() {
             message: 'Enter the 6-digit code from Google Authenticator to continue.',
           });
           return;
-        } catch {
-          user.totp_enabled = false;
-          user.totp_secret_encrypted = null;
-          user.last_totp_timestep = null;
+        } catch (err) {
+          console.error(`Failed to decrypt TOTP secret for user_id=${user.id}:`, err);
+          throw new HttpError(409, 'Two-factor key problem. Please use a recovery code or contact support.');
         }
       }
 

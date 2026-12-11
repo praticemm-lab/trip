@@ -209,3 +209,40 @@ def test_full_registration_totp_setup_and_mandatory_2fa_login():
 
     expired_res = client.get("/api/v1/auth/me", headers=auth_hdr)
     assert expired_res.status_code == 401
+
+
+def test_corrupt_totp_secret_returns_409_without_disabling_2fa():
+    from app.database.session import SessionLocal
+    from app.models.models import User
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == "aarav@raahi.in").first()
+        assert user is not None
+        assert user.totp_enabled is True
+        original_secret = user.totp_secret_encrypted
+        user.totp_secret_encrypted = "corrupted-non-fernet-token"
+        db.add(user)
+        db.commit()
+    finally:
+        db.close()
+
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "aarav@raahi.in", "password": "Password@2026", "country_code": "IN"},
+    )
+    assert res.status_code == 409
+    assert "Two-factor key problem" in res.json()["detail"]
+    assert res.json().get("setup_token") is None
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == "aarav@raahi.in").first()
+        assert user is not None
+        assert user.totp_enabled is True
+        assert user.totp_secret_encrypted == "corrupted-non-fernet-token"
+        user.totp_secret_encrypted = original_secret
+        db.add(user)
+        db.commit()
+    finally:
+        db.close()

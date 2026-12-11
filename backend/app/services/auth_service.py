@@ -1,6 +1,9 @@
+import logging
 from datetime import date, datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 from app.config.settings import get_settings
 from app.core.security import (
@@ -126,12 +129,11 @@ def authenticate_credentials(db: Session, email: str, password: str, country_cod
                 "message": "Enter the 6-digit code from Google Authenticator to continue.",
             }
         except Exception:
-            # Secret was encrypted with an older key; require fresh 2FA setup
-            user.totp_enabled = False
-            user.totp_secret_encrypted = None
-            user.last_totp_timestep = None
-            db.add(user)
-            db.commit()
+            logger.exception("Failed to decrypt TOTP secret for user_id=%s", user.id)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Two-factor key problem. Please use a recovery code or contact support.",
+            )
 
     setup_token = create_challenge_token(user.id, user.email, purpose="setup_2fa")
     return {

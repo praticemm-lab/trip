@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 
 from app.config.settings import get_settings
+from app.core.security import validate_security_startup
 from app.database.session import Base, engine
 from app.routers import auth, itinerary, locations, places, trips, two_factor, users
 
@@ -60,6 +61,7 @@ def _ensure_migrations() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    validate_security_startup()
     Base.metadata.create_all(bind=engine)
     _ensure_migrations()
     yield
