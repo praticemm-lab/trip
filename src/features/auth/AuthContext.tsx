@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import {
+  ApiError,
   getStoredToken,
   setChallengeToken,
   setSetupToken,
@@ -16,6 +17,7 @@ const BACKEND_PING_INTERVAL_MS = 4 * 60 * 1000;
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  networkError: boolean;
   setSession: (token: string, user: User) => void;
   refreshUser: () => Promise<void>;
   logout: (reason?: 'manual' | 'inactivity_timeout') => void;
@@ -32,6 +34,7 @@ function readLastActivity(): number {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [networkError, setNetworkError] = useState<boolean>(false);
   const lastThrottleRef = useRef<number>(0);
   const lastPingRef = useRef<number>(Date.now());
 
@@ -63,16 +66,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const token = getStoredToken();
     if (!token) {
       setUser(null);
+      setNetworkError(false);
       setLoading(false);
       return;
     }
+    setNetworkError(false);
     try {
       const me = await authService.me();
       setUser(me);
+      setNetworkError(false);
       localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
-    } catch {
-      setStoredToken(null);
-      setUser(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setStoredToken(null);
+        setUser(null);
+        setNetworkError(false);
+      } else {
+        setUser(null);
+        setNetworkError(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -141,7 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user, logout, clearAuthAndRedirect]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, setSession, refreshUser, logout }}>
+    <AuthContext.Provider value={{ user, loading, networkError, setSession, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

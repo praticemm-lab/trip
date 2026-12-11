@@ -25,11 +25,21 @@ import { Profile } from '@/pages/dashboard/Profile';
 import { Settings } from '@/pages/dashboard/Settings';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, networkError, refreshUser } = useAuth();
   if (loading) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <p className="text-muted">Verifying session...</p>
+      </div>
+    );
+  }
+  if (!user && networkError) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+        <p className="text-muted">Can&apos;t reach server - retry</p>
+        <button type="button" className="btn btn-primary" onClick={() => void refreshUser()}>
+          Retry
+        </button>
       </div>
     );
   }

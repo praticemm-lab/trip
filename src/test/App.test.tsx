@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ApiError } from '@/api/client';
+import { authService } from '@/services/authService';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { Explore } from '@/pages/public/Explore';
 import { Login } from '@/pages/auth/Login';
@@ -85,5 +87,34 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     );
     expect(screen.getByRole('button', { name: /Use my current location/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/enter a location manually/i)).toBeInTheDocument();
+  });
+
+  it('keeps token on network error (status 0) and clears token on 401 in AuthContext', async () => {
+    localStorage.setItem('raahi_access_token', 'test-token-123');
+    const meSpy = vi.spyOn(authService, 'me').mockRejectedValueOnce(new ApiError(0, 'Network unreachable'));
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <AuthProvider>
+          <div>child</div>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(meSpy).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem('raahi_access_token')).toBe('test-token-123');
+    unmount();
+
+    meSpy.mockRejectedValueOnce(new ApiError(401, 'Unauthorized'));
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <div>child</div>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(localStorage.getItem('raahi_access_token')).toBeNull());
+    meSpy.mockRestore();
   });
 });
