@@ -292,10 +292,35 @@ def create_trip(db: Session, user_id: int, payload: TripCreate) -> Trip:
 
 def update_trip(db: Session, trip: Trip, payload: TripUpdate) -> Trip:
     previous_days = trip.days
-    next_start = payload.start_date if payload.start_date is not None else trip.start_date
-    next_end = payload.end_date if payload.end_date is not None else trip.end_date
+    fields_set = payload.model_fields_set
+    next_status = payload.status if ("status" in fields_set and payload.status is not None) else trip.status
+    next_start = (payload.start_date.strip() if payload.start_date else None) if "start_date" in fields_set else trip.start_date
+    next_end = (payload.end_date.strip() if payload.end_date else None) if "end_date" in fields_set else trip.end_date
 
-    computed_days = _compute_days_from_dates(next_start, next_end)
+    start_changed = "start_date" in fields_set and next_start != trip.start_date
+    end_changed = "end_date" in fields_set and next_end != trip.end_date
+    should_reject_past = next_status != "completed" and (start_changed or end_changed)
+
+    if should_reject_past:
+        today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        try:
+            if start_changed and next_start and date.fromisoformat(next_start) < today_ist:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Start date cannot be earlier than today.",
+                )
+            if end_changed and next_end and date.fromisoformat(next_end) < today_ist:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="End date cannot be earlier than today.",
+                )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Dates must be in YYYY-MM-DD format.",
+            ) from exc
+
+    computed_days = _compute_days_from_dates(next_start, next_end, reject_past=False)
 
     for field in (
         "title", "destination", "destination_state", "destination_latitude", "destination_longitude",
@@ -303,27 +328,38 @@ def update_trip(db: Session, trip: Trip, payload: TripUpdate) -> Trip:
         "vehicle_mileage_kmpl", "fuel_price_inr",
         "status", "start_date", "end_date", "budget_inr", "preferences", "travellers_count",
     ):
+        if field not in fields_set:
+            continue
         val = getattr(payload, field)
-        if val is not None:
-            setattr(trip, field, val.strip() if isinstance(val, str) else val)
+        if isinstance(val, str):
+            cleaned = val.strip()
+            setattr(trip, field, cleaned or None if field in (
+                "destination_state", "origin_city", "start_date", "end_date", "preferences"
+            ) else cleaned)
+        else:
+            setattr(trip, field, val)
 
-    if payload.origin_city is not None and payload.origin_latitude is None:
+    if "origin_city" in fields_set and not trip.origin_city:
+        trip.origin_latitude = None
+        trip.origin_longitude = None
+
+    if "origin_city" in fields_set and trip.origin_city and "origin_latitude" not in fields_set:
         olat, olon = _resolve_city_coords(trip.origin_city)
         if olat is not None and olon is not None:
             trip.origin_latitude, trip.origin_longitude = olat, olon
 
-    if payload.destination is not None and payload.destination_latitude is None:
-        state_hint = payload.destination_state
+    if "destination" in fields_set and trip.destination and "destination_latitude" not in fields_set:
+        state_hint = payload.destination_state if "destination_state" in fields_set else trip.destination_state
         matches = search_locations_india(trip.destination.strip(), limit=1, state=state_hint)
         if matches:
             trip.destination_latitude = matches[0]["latitude"]
             trip.destination_longitude = matches[0]["longitude"]
-            if payload.destination_state is None and matches[0].get("state"):
+            if "destination_state" not in fields_set and matches[0].get("state"):
                 trip.destination_state = matches[0]["state"]
 
     if computed_days is not None:
         trip.days = computed_days
-    elif payload.days is not None:
+    elif "days" in fields_set and payload.days is not None:
         trip.days = payload.days
 
     db.add(trip)
@@ -336,11 +372,16 @@ def update_trip(db: Session, trip: Trip, payload: TripUpdate) -> Trip:
         db.refresh(trip)
 
     # Keep stored budget_inr synced when trip parameters changed and caller didn't pass an explicit override
-    if payload.budget_inr is None and (
+    explicit_budget = "budget_inr" in fields_set and payload.budget_inr is not None
+    if not explicit_budget and (
         trip.days != previous_days
-        or payload.travellers_count is not None
-        or payload.destination is not None
-        or payload.preferences is not None
+        or "travellers_count" in fields_set
+        or "destination" in fields_set
+        or "preferences" in fields_set
+        or "origin_city" in fields_set
+        or "travel_mode" in fields_set
+        or "vehicle_mileage_kmpl" in fields_set
+        or "fuel_price_inr" in fields_set
     ):
         trip.budget_inr = compute_pricing_breakdown(trip)["total_estimated_inr"]
         db.add(trip)

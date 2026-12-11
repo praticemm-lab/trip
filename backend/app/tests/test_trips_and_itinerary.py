@@ -337,3 +337,60 @@ def test_duration_reduction_expansion_pricing_and_ownership():
     assert route_data["mode"] in ("road", "straight_line_estimate")
 
     client.delete(f"/api/v1/trips/{trip_id}", headers=headers)
+
+
+def test_past_dated_trip_can_be_edited_and_completed():
+    from app.database.session import SessionLocal
+    from app.models.models import Trip, User
+
+    headers = _get_auth_headers("past@raahi.in", "Past Tester")
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == me["id"]).first()
+        assert user is not None
+        past_trip = Trip(
+            user_id=user.id,
+            title="Old Goa Trip",
+            destination="Goa",
+            days=3,
+            start_date="2020-01-10",
+            end_date="2020-01-12",
+            status="planned",
+        )
+        db.add(past_trip)
+        db.commit()
+        db.refresh(past_trip)
+        past_id = past_trip.id
+    finally:
+        db.close()
+
+    # Renaming a past-dated trip must succeed
+    rename_res = client.patch(f"/api/v1/trips/{past_id}", json={"title": "Renamed Goa Trip"}, headers=headers)
+    assert rename_res.status_code == 200
+    assert rename_res.json()["title"] == "Renamed Goa Trip"
+
+    # Marking a past-dated trip completed must succeed
+    complete_res = client.patch(f"/api/v1/trips/{past_id}", json={"status": "completed"}, headers=headers)
+    assert complete_res.status_code == 200
+    assert complete_res.json()["status"] == "completed"
+
+    # Changing start_date to a past date on an upcoming/planned trip must be rejected (400)
+    upcoming = client.post(
+        "/api/v1/trips",
+        json={"title": "Upcoming Trip", "destination": "Jaipur", "days": 2},
+        headers=headers,
+    )
+    assert upcoming.status_code == 201
+    upcoming_id = upcoming.json()["id"]
+
+    bad_patch = client.patch(
+        f"/api/v1/trips/{upcoming_id}",
+        json={"start_date": "2020-01-01", "end_date": "2020-01-02"},
+        headers=headers,
+    )
+    assert bad_patch.status_code == 400
+
+    client.delete(f"/api/v1/trips/{past_id}", headers=headers)
+    client.delete(f"/api/v1/trips/{upcoming_id}", headers=headers)
