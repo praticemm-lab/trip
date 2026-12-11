@@ -77,7 +77,7 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     expect(screen.getByText('4 days')).toBeInTheDocument();
 
     fireEvent.change(endInput, { target: { value: fmt(3) } });
-    expect(screen.getByText(/End date cannot be earlier than start date/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/End date cannot be earlier than start date/i).length).toBeGreaterThan(0);
   });
 
   it('renders NearbyPlaces with location permission prompt and manual search fallback', () => {
@@ -121,28 +121,98 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     meSpy.mockRestore();
   });
 
+  it('shows no estimate and disables Create trip on empty or origin-only form', async () => {
+    const estSpy = vi.spyOn(tripService, 'estimateBudget');
+    const searchSpy = vi.spyOn(tripService, 'searchLocations').mockResolvedValue([
+      {
+        name: 'Subramanyapura',
+        display_name: 'Subramanyapura, Bengaluru, Karnataka',
+        state: 'Karnataka',
+        latitude: 12.8992,
+        longitude: 77.5471,
+        provider: 'OpenStreetMap Nominatim',
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <CreateTrip />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText(/Select starting location and destination to see your estimate/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create trip/i })).toBeDisabled();
+    expect(estSpy).not.toHaveBeenCalled();
+
+    // Origin only -> still no estimate
+    const originInput = screen.getByPlaceholderText(/Search Indian city, locality, or landmark/i);
+    fireEvent.change(originInput, { target: { value: 'Subramanyapura' } });
+    fireEvent.click(screen.getByRole('button', { name: /Find origin/i }));
+    const originOpt = await screen.findByRole('button', { name: /Subramanyapura/i });
+    fireEvent.click(originOpt);
+
+    expect(screen.getByText(/Select starting location and destination to see your estimate/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create trip/i })).toBeDisabled();
+    expect(estSpy).not.toHaveBeenCalled();
+
+    estSpy.mockRestore();
+    searchSpy.mockRestore();
+  });
+
   it('renders non-overlapping budget breakdown rows that sum exactly to total_estimated_inr', async () => {
+    const searchSpy = vi.spyOn(tripService, 'searchLocations').mockResolvedValue([
+      {
+        name: 'Subramanyapura',
+        display_name: 'Subramanyapura, Bengaluru, Karnataka',
+        state: 'Karnataka',
+        latitude: 12.8992,
+        longitude: 77.5471,
+        provider: 'OpenStreetMap Nominatim',
+      },
+      {
+        name: 'APS College Somanahalli',
+        display_name: 'APS College Somanahalli, Karnataka',
+        state: 'Karnataka',
+        latitude: 12.8012,
+        longitude: 77.5012,
+        provider: 'OpenStreetMap Nominatim',
+      },
+    ]);
+    const routeSpy = vi.spyOn(tripService, 'calculateRoute').mockResolvedValue({
+      total_distance_km: 16.98,
+      total_duration_minutes: 23,
+      mode: 'road',
+      provider: 'OSRM',
+      legs: [],
+      geometry: [],
+    });
     const estSpy = vi.spyOn(tripService, 'estimateBudget').mockResolvedValue({
       travellers_count: 2,
-      days: 3,
+      days: 1,
       stay_inr: 0,
-      food_inr: 5700,
-      local_transport_inr: 1350,
-      intercity_travel_inr: 52,
-      transportation_cost_inr: 1402,
-      entry_fees_inr: 1200,
-      daily_cost_inr: 2750,
-      daily_expenses_total_inr: 8250,
-      fixed_cost_inr: 52,
-      destination_tier: 'Local trip - no hotel stay included',
+      food_inr: 300,
+      local_transport_inr: 0,
+      intercity_travel_inr: 77,
+      parking_inr: 0,
+      transportation_cost_inr: 77,
+      entry_fees_inr: 0,
+      daily_cost_inr: 300,
+      daily_expenses_total_inr: 300,
+      fixed_cost_inr: 77,
+      destination_tier: 'Local day trip',
+      destination_category: 'errand/institution',
       preference_tier: 'Balanced',
-      total_estimated_inr: 8302,
-      estimated_min_inr: 7057,
-      estimated_max_inr: 9796,
-      per_person_inr: 4151,
+      is_local_trip: true,
+      is_local_day_trip: true,
+      total_estimated_inr: 377,
+      estimated_min_inr: 320,
+      estimated_max_inr: 440,
+      per_person_inr: 189,
       budget_inr: null,
       budget_delta_inr: null,
-      fee_basis: 'Estimated balanced rates (Local trip - no hotel stay included): daily food, local transit & entry fees, plus estimated round-trip fuel cost (tolls excluded).',
+      fee_basis: 'Estimated local day trip rates (Local day trip): food & entry fees, plus estimated round-trip bike fuel cost (tolls excluded).',
     });
 
     render(
@@ -153,17 +223,31 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
       </MemoryRouter>
     );
 
+    const originInput = screen.getByPlaceholderText(/Search Indian city, locality, or landmark/i);
+    fireEvent.change(originInput, { target: { value: 'Subramanyapura' } });
+    fireEvent.click(screen.getByRole('button', { name: /Find origin/i }));
+    const originOpt = await screen.findByRole('button', { name: /Subramanyapura/i });
+    fireEvent.click(originOpt);
+
+    const destInput = screen.getByLabelText(/Where are you travelling to/i);
+    fireEvent.focus(destInput);
+    fireEvent.change(destInput, { target: { value: 'APS College' } });
+    const destOpt = await screen.findByRole('option', { name: /APS College Somanahalli/i });
+    fireEvent.mouseDown(destOpt);
+
     await waitFor(() => expect(screen.getByText(/Route fuel \(round trip/i)).toBeInTheDocument());
     expect(screen.getByText('Stay')).toBeInTheDocument();
     expect(screen.getByText('Food')).toBeInTheDocument();
     expect(screen.getByText('Local transit')).toBeInTheDocument();
     expect(screen.getByText('Entry fees')).toBeInTheDocument();
     expect(screen.getByText('Total')).toBeInTheDocument();
-    expect(screen.getByText('₹8,302')).toBeInTheDocument();
+    expect(screen.getByText('₹377')).toBeInTheDocument();
     expect(screen.queryByText(/Transportation Cost/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Daily Expenses/i)).not.toBeInTheDocument();
 
     estSpy.mockRestore();
+    routeSpy.mockRestore();
+    searchSpy.mockRestore();
   });
 
   it('calculates round-trip fuel cost in server/trips.ts (11.47 km, 45 km/L, Rs102 -> Rs52)', () => {

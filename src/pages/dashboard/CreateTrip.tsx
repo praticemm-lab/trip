@@ -201,8 +201,16 @@ export const CreateTrip: React.FC = () => {
     setIncludeStayOverride(null);
   }, [isLocalRoute]);
 
-  // Dynamic backend budget estimation
+  // Dynamic backend budget estimation (only when verified origin, destination & route exist)
   useEffect(() => {
+    if (!originCoords || !destinationCoords || !routeInfo?.total_distance_km) {
+      setEstimate(null);
+      if (!budgetManuallyEdited) {
+        setBudgetInr('');
+      }
+      setEstimatingBudget(false);
+      return;
+    }
     const diff = computeDaysInclusive(startDate, endDate);
     if (diff !== null && (diff < 1 || diff > 21)) return;
     if (startDate && startDate < todayStr) return;
@@ -212,13 +220,13 @@ export const CreateTrip: React.FC = () => {
       setEstimatingBudget(true);
       try {
         const res = await tripService.estimateBudget({
-          destination: destination.trim() || destinationState || 'India',
+          destination: destination.trim(),
           destination_state: destinationState || undefined,
           days: effectiveDays,
           travellers_count: travellersCount,
-          origin_city: originCity.trim() || undefined,
+          origin_city: originCity.trim(),
           travel_mode: travelMode,
-          route_distance_km: routeInfo?.total_distance_km,
+          route_distance_km: routeInfo.total_distance_km,
           vehicle_mileage_kmpl: Number(mileageKmpl) > 0 ? Number(mileageKmpl) : undefined,
           fuel_price_inr: Number(fuelPriceInr) > 0 ? Number(fuelPriceInr) : undefined,
           start_date: startDate || undefined,
@@ -242,7 +250,7 @@ export const CreateTrip: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [
     days, startDate, endDate, todayStr, travellersCount, destination, destinationState,
-    originCity, travelMode, routeInfo, mileageKmpl, fuelPriceInr, preferences, budgetManuallyEdited, includeStay, includeParking,
+    originCity, originCoords, destinationCoords, travelMode, routeInfo, mileageKmpl, fuelPriceInr, preferences, budgetManuallyEdited, includeStay, includeParking,
   ]);
 
   const handleLookupOrigin = async (overrideQuery?: string) => {
@@ -429,18 +437,22 @@ export const CreateTrip: React.FC = () => {
 
   const handleDateChange = (nextStart: string, nextEnd: string) => {
     setStartDate(nextStart);
-    setEndDate(nextEnd);
+    let syncedEnd = nextEnd;
+    if (nextStart && !nextEnd && nextStart >= todayStr) {
+      syncedEnd = addDaysIso(nextStart, days - 1);
+    }
+    setEndDate(syncedEnd);
     setError(null);
 
     if (nextStart && nextStart < todayStr) {
       setError('Start date cannot be earlier than today.');
       return;
     }
-    if (nextEnd && nextEnd < todayStr) {
+    if (syncedEnd && syncedEnd < todayStr) {
       setError('End date cannot be earlier than today.');
       return;
     }
-    const diff = computeDaysInclusive(nextStart, nextEnd);
+    const diff = computeDaysInclusive(nextStart, syncedEnd);
     if (diff !== null) {
       if (diff < 1) {
         setError('End date cannot be earlier than start date.');
@@ -460,20 +472,50 @@ export const CreateTrip: React.FC = () => {
     }
   };
 
+  const fieldErrors = useMemo(() => {
+    const errs: {
+      origin?: string;
+      destination?: string;
+      startDate?: string;
+      endDate?: string;
+      travelMode?: string;
+      title?: string;
+    } = {};
+    if (!originCity.trim() || !originCoords) {
+      errs.origin = 'Select a verified starting location.';
+    }
+    if (destination.trim().length < 2 || !destinationCoords) {
+      errs.destination = 'Select a verified destination in India.';
+    }
+    if (!startDate) {
+      errs.startDate = 'Start date is required.';
+    } else if (startDate < todayStr) {
+      errs.startDate = 'Start date cannot be earlier than today.';
+    }
+    if (!endDate) {
+      errs.endDate = 'End date is required.';
+    } else if (endDate < todayStr) {
+      errs.endDate = 'End date cannot be earlier than today.';
+    } else if (startDate && endDate < startDate) {
+      errs.endDate = 'End date cannot be earlier than start date.';
+    }
+    if (!travelMode) {
+      errs.travelMode = 'Select a travel mode.';
+    }
+    if (title.trim().length < 2) {
+      errs.title = 'Trip title must be at least 2 characters.';
+    }
+    return errs;
+  }, [originCity, originCoords, destination, destinationCoords, startDate, endDate, todayStr, travelMode, title]);
+
+  const isFormValid = Object.keys(fieldErrors).length === 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (destination.trim().length < 2) {
-      setError('Enter a valid destination in India.');
-      return;
-    }
-    if (startDate && startDate < todayStr) {
-      setError('Start date cannot be earlier than today.');
-      return;
-    }
-    if (endDate && endDate < todayStr) {
-      setError('End date cannot be earlier than today.');
+    if (!isFormValid) {
+      setError('Please complete all required fields before creating your trip.');
       return;
     }
     const diff = computeDaysInclusive(startDate, endDate);
@@ -482,7 +524,7 @@ export const CreateTrip: React.FC = () => {
       return;
     }
 
-    const tripTitle = title.trim() || `${destination.trim()} Trip`;
+    const tripTitle = title.trim();
     setLoading(true);
     try {
       const created = await tripService.createTrip({
@@ -585,6 +627,11 @@ export const CreateTrip: React.FC = () => {
             {originStatus && (
               <div className="text-muted" style={{ fontSize: '0.78rem', marginTop: '0.3rem' }}>
                 {originStatus}
+              </div>
+            )}
+            {fieldErrors.origin && originCity.trim().length > 0 && (
+              <div style={{ color: 'var(--color-danger, #b91c1c)', fontSize: '0.76rem', marginTop: '0.25rem' }}>
+                {fieldErrors.origin}
               </div>
             )}
             {originSuggestions.length > 0 && (
@@ -739,6 +786,11 @@ export const CreateTrip: React.FC = () => {
                   </div>
                 )}
               </div>
+            {fieldErrors.destination && destination.trim().length > 0 && (
+              <div style={{ color: 'var(--color-danger, #b91c1c)', fontSize: '0.76rem', marginTop: '0.25rem' }}>
+                {fieldErrors.destination}
+              </div>
+            )}
           </div>
 
           {/* Step 3: Route Distance & Multi-Mode Comparison */}
@@ -828,7 +880,7 @@ export const CreateTrip: React.FC = () => {
                     {
                       id: 'public_transport' as CreateTravelMode,
                       label: 'Public transport',
-                      dist: routeInfo?.total_distance_km ? `${routeInfo.total_distance_km} km` : '—',
+                      dist: 'N/A',
                       dur: 'Depends on operator',
                       cost: 'Live train/metro fares & schedules unavailable (no transit API connected)',
                     },
@@ -917,6 +969,11 @@ export const CreateTrip: React.FC = () => {
                 value={startDate}
                 onChange={(e) => handleDateChange(e.target.value, endDate)}
               />
+              {fieldErrors.startDate && (
+                <div style={{ color: 'var(--color-danger, #b91c1c)', fontSize: '0.76rem', marginTop: '0.25rem' }}>
+                  {fieldErrors.startDate}
+                </div>
+              )}
             </div>
 
             <div className="field-group">
@@ -929,6 +986,11 @@ export const CreateTrip: React.FC = () => {
                 value={endDate}
                 onChange={(e) => handleDateChange(startDate, e.target.value)}
               />
+              {fieldErrors.endDate && (
+                <div style={{ color: 'var(--color-danger, #b91c1c)', fontSize: '0.76rem', marginTop: '0.25rem' }}>
+                  {fieldErrors.endDate}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1000,6 +1062,11 @@ export const CreateTrip: React.FC = () => {
                 }}
                 required
               />
+              {fieldErrors.title && title.trim().length > 0 && (
+                <div style={{ color: 'var(--color-danger, #b91c1c)', fontSize: '0.76rem', marginTop: '0.25rem' }}>
+                  {fieldErrors.title}
+                </div>
+              )}
             </div>
 
             <div className="field-group">
@@ -1048,7 +1115,7 @@ export const CreateTrip: React.FC = () => {
             )}
           </div>
 
-          {estimate && (
+          {estimate ? (
             <div style={{ padding: '0.875rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg)', display: 'grid', gap: '0.35rem', fontSize: '0.825rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>
@@ -1099,11 +1166,21 @@ export const CreateTrip: React.FC = () => {
                 {estimate.fee_basis}
               </div>
             </div>
+          ) : (
+            <div style={{ padding: '0.875rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg)', display: 'grid', gap: '0.35rem', fontSize: '0.825rem' }}>
+              <div className="text-muted">
+                Select starting location and destination to see your estimate.
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Route fuel</span>
+                <span className="text-mono">—</span>
+              </div>
+            </div>
           )}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.5rem' }}>
             <Link to="/trips" className="btn btn-secondary">Cancel</Link>
-            <button type="submit" className="btn btn-primary" disabled={loading}>
+            <button type="submit" className="btn btn-primary" disabled={loading || !isFormValid}>
               {loading ? 'Creating trip...' : 'Create trip'}
             </button>
           </div>
