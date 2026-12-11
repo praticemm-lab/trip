@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user
+from app.core.deps import bearer_scheme, get_current_jti, get_current_user, revoke_other_sessions
 from app.core.rate_limit import contact_rate_limiter, get_client_ip
 from app.core.security import hash_password, verify_password
 from app.database.session import get_db
@@ -33,6 +34,7 @@ def update_profile(
 @router.post("/users/change-password")
 def change_password(
     payload: ChangePasswordRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -41,6 +43,7 @@ def change_password(
     current_user.password_hash = hash_password(payload.new_password)
     db.add(current_user)
     db.commit()
+    revoke_other_sessions(db, current_user.id, get_current_jti(credentials))
     return {"message": "Password updated successfully."}
 
 

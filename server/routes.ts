@@ -98,6 +98,21 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
+function getCurrentJti(req: Request): string | null {
+  const token = extractBearerToken(req);
+  if (!token) return null;
+  const payload = decodeToken(token, 'access');
+  return payload?.jti || null;
+}
+
+function revokeOtherSessions(userId: number, keepJti: string | null): void {
+  for (const sess of store.sessions.values()) {
+    if (sess.user_id === userId && (!keepJti || sess.jti !== keepJti)) {
+      sess.revoked = true;
+    }
+  }
+}
+
 function parsePositiveInt(raw: string | string[] | undefined, label: string): number {
   const num = Number(typeof raw === 'string' ? raw : '');
   if (!Number.isInteger(num) || num <= 0) {
@@ -127,6 +142,7 @@ function resolveSetupUser(setupToken: string | undefined, req: Request): { user:
   if (bearer) {
     const payload = decodeToken(bearer, 'access');
     if (payload && payload.sub) {
+      validateAndTouchSession(payload);
       const user = store.users.get(Number(payload.sub));
       if (user) return { user, isRegistration: false };
     }
@@ -382,6 +398,7 @@ export function createApiRouter() {
         throw new HttpError(401, 'Incorrect password.');
       }
       disableTotp(user, String(body.code || ''));
+      revokeOtherSessions(user.id, getCurrentJti(req));
       res.json({ totp_enabled: false, message: 'Two-factor authentication has been disabled.' });
     })
   );
@@ -397,6 +414,7 @@ export function createApiRouter() {
       user.totp_enabled = false;
       user.totp_secret_encrypted = null;
       user.last_totp_timestep = null;
+      revokeOtherSessions(user.id, getCurrentJti(req));
       const data = await generateTotpSetup(user);
       res.json(data);
     })
@@ -440,6 +458,7 @@ export function createApiRouter() {
         throw new HttpError(400, 'New password must be at least 8 characters.');
       }
       user.password_hash = hashPassword(newPw);
+      revokeOtherSessions(user.id, getCurrentJti(req));
       res.json({ message: 'Password updated successfully.' });
     })
   );

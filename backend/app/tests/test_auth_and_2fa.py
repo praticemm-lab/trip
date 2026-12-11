@@ -273,3 +273,44 @@ def test_login_rate_limiting_and_contact_throttle():
     assert locked_right.status_code == 429
 
     login_rate_limiter.reset("aarav@raahi.in:testclient")
+
+
+def test_password_change_revokes_other_sessions():
+    from app.core.security import decrypt_totp_secret, issue_access_session
+    from app.database.session import SessionLocal
+    from app.models.models import User
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == "aarav@raahi.in").first()
+        assert user is not None
+        assert user.totp_secret_encrypted is not None
+        decrypt_totp_secret(user.totp_secret_encrypted)
+        token_a = issue_access_session(db, user.id, user.email)
+        token_b = issue_access_session(db, user.id, user.email)
+    finally:
+        db.close()
+
+    hdr_a = {"Authorization": f"Bearer {token_a}"}
+    hdr_b = {"Authorization": f"Bearer {token_b}"}
+    assert client.get("/api/v1/auth/me", headers=hdr_a).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=hdr_b).status_code == 200
+
+    pw_res = client.post(
+        "/api/v1/users/change-password",
+        json={"current_password": "Password@2026", "new_password": "NewPassword@2026"},
+        headers=hdr_a,
+    )
+    assert pw_res.status_code == 200
+
+    # Session B is now revoked (401), Session A still works (200)
+    assert client.get("/api/v1/auth/me", headers=hdr_b).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=hdr_a).status_code == 200
+
+    # Restore original password for any subsequent tests
+    restore = client.post(
+        "/api/v1/users/change-password",
+        json={"current_password": "NewPassword@2026", "new_password": "Password@2026"},
+        headers=hdr_a,
+    )
+    assert restore.status_code == 200

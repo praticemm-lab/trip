@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
-from app.core.deps import bearer_scheme, get_current_user
+from app.core.deps import (
+    _validate_and_touch_session,
+    bearer_scheme,
+    get_current_jti,
+    get_current_user,
+    revoke_other_sessions,
+)
 from app.core.security import decode_token, issue_access_session, verify_password
 from app.database.session import get_db
 from app.models.models import RecoveryCode, User
@@ -36,6 +42,7 @@ def _resolve_setup_user(
     if credentials and credentials.credentials:
         payload = decode_token(credentials.credentials, expected_scope="access")
         if payload and payload.get("sub"):
+            _validate_and_touch_session(db, payload)
             user = db.query(User).filter(User.id == int(payload["sub"])).first()
             if user:
                 return user, False
@@ -127,18 +134,21 @@ def verify_two_factor_login(
 @router.post("/disable")
 def disable_two_factor(
     payload: TwoFactorDisableRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if not verify_password(payload.password, current_user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect password.")
     disable_totp(db, current_user, payload.code)
+    revoke_other_sessions(db, current_user.id, get_current_jti(credentials))
     return {"totp_enabled": False, "message": "Two-factor authentication has been disabled."}
 
 
 @router.post("/reset", response_model=TwoFactorSetupResponse)
 def reset_two_factor(
     payload: TwoFactorResetRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -149,6 +159,7 @@ def reset_two_factor(
     current_user.last_totp_timestep = None
     db.add(current_user)
     db.commit()
+    revoke_other_sessions(db, current_user.id, get_current_jti(credentials))
     return generate_totp_setup(db, current_user)
 
 

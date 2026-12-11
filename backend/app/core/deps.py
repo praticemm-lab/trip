@@ -44,6 +44,21 @@ def _validate_and_touch_session(db: Session, payload: dict) -> None:
         db.commit()
 
 
+def get_current_jti(credentials: HTTPAuthorizationCredentials | None) -> str | None:
+    if not credentials or not credentials.credentials:
+        return None
+    payload = decode_token(credentials.credentials, expected_scope="access")
+    return payload.get("jti") if payload else None
+
+
+def revoke_other_sessions(db: Session, user_id: int, keep_jti: str | None) -> None:
+    query = db.query(UserSession).filter(UserSession.user_id == user_id, UserSession.revoked.is_(False))
+    if keep_jti:
+        query = query.filter(UserSession.jti != keep_jti)
+    query.update({"revoked": True}, synchronize_session=False)
+    db.commit()
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
