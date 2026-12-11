@@ -63,6 +63,27 @@ function cacheSet(key: string, value: unknown, ttlMs = CACHE_TTL_MS): void {
   ttlCache.set(key, { expiresAt: Date.now() + ttlMs, value });
 }
 
+let nominatimQueue: Promise<void> = Promise.resolve();
+let lastNominatimCallMs = 0;
+
+async function waitForNominatimSlot(): Promise<void> {
+  const prev = nominatimQueue;
+  let release!: () => void;
+  nominatimQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await prev;
+  try {
+    const elapsed = Date.now() - lastNominatimCallMs;
+    if (elapsed < 1000) {
+      await new Promise((r) => setTimeout(r, 1000 - elapsed));
+    }
+    lastNominatimCallMs = Date.now();
+  } finally {
+    release();
+  }
+}
+
 async function fetchWithRetry(
   url: string,
   options: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; retries?: number } = {}
@@ -70,6 +91,9 @@ async function fetchWithRetry(
   const { method = 'GET', headers = {}, body, timeoutMs = 8000, retries = 2 } = options;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
+      if (url.includes('nominatim.openstreetmap.org')) {
+        await waitForNominatimSlot();
+      }
       const resp = await fetch(url, {
         method,
         headers,

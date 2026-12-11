@@ -18,6 +18,8 @@ CategoryType = Literal["Landmark", "Food", "Museum", "Nature", "Market"]
 _CACHE_TTL_SECONDS = 600
 _cache_lock = threading.Lock()
 _ttl_cache: dict[str, tuple[float, Any]] = {}
+_nominatim_lock = threading.Lock()
+_nominatim_last_call = 0.0
 
 INDIA_STATES_AND_UTS: tuple[str, ...] = (
     "Andhra Pradesh",
@@ -106,6 +108,13 @@ def _request_with_retry(
     """Perform an HTTP request with lightweight retry on 429/5xx/timeouts."""
     for attempt in range(retries + 1):
         try:
+            if "nominatim.openstreetmap.org" in url:
+                with _nominatim_lock:
+                    global _nominatim_last_call
+                    elapsed = time.monotonic() - _nominatim_last_call
+                    if elapsed < 1.0:
+                        time.sleep(1.0 - elapsed)
+                    _nominatim_last_call = time.monotonic()
             with httpx.Client(timeout=timeout) as client:
                 resp = client.request(method, url, params=params, data=data, headers=headers)
             if resp.status_code == 200:
@@ -257,7 +266,7 @@ def search_locations_india(query: str, limit: int = 6, state: Optional[str] = No
             if not short:
                 continue
             addr = r.get("address", {})
-            raw_state = addr.get("state") or addr.get("state_district") or (state if state_norm else None)
+            raw_state = addr.get("state") or addr.get("state_district") or addr.get("region")
             row_state = _canonical_state_label(raw_state)
             if state_norm:
                 haystack = f"{row_state or ''} {disp}".lower()

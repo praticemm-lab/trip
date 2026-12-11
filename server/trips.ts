@@ -682,7 +682,7 @@ async function generateWithGemini(trip: TripRecord, places: PlaceRecord[]): Prom
       `Use ALL and ONLY the following confirmed places:\n${placeLines}`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: process.env.GEMINI_MODEL || 'gemini-flash-latest',
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -745,7 +745,8 @@ async function generateWithGemini(trip: TripRecord, places: PlaceRecord[]): Prom
       }
     }
     return items;
-  } catch {
+  } catch (err) {
+    console.error('Gemini itinerary generation failed:', err);
     return null;
   }
 }

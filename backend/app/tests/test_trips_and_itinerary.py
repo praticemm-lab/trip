@@ -528,3 +528,28 @@ def test_ocr_upload_rejects_oversized_and_invalid_images():
     assert res_400.json()["detail"] == "Could not read image file."
 
     client.delete(f"/api/v1/trips/{trip_id}", headers=headers)
+
+
+def test_search_locations_uses_real_address_state_not_requested_state(monkeypatch):
+    from types import SimpleNamespace
+    from app.services import location_service
+
+    def fake_request(_method, _url, **_kwargs):
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: [
+                {
+                    "name": "Hampi",
+                    "display_name": "Hampi, Vijayanagara, Karnataka, India",
+                    "lat": "15.3350",
+                    "lon": "76.4600",
+                    "address": {"state": "Karnataka"},
+                }
+            ],
+        )
+
+    monkeypatch.setattr(location_service, "_request_with_retry", fake_request)
+    monkeypatch.setattr(location_service.settings, "GOOGLE_MAPS_API_KEY", "")
+    results = location_service.search_locations_india("Hampi", limit=5, state=None)
+    assert len(results) == 1
+    assert results[0]["state"] == "Karnataka"
