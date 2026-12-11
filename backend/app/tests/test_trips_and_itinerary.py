@@ -434,8 +434,8 @@ def test_travel_mode_and_route_distance_pricing():
         results[mode] = data["pricing_breakdown"]["intercity_travel_inr"]
 
     assert results["walking"] == 0
-    assert results["bus"] == 0
-    assert results["car"] > 0
+    assert results["bus"] == 1160
+    assert results["car"] > results["bus"] > 0
 
     for tid in created_ids:
         client.delete(f"/api/v1/trips/{tid}", headers=headers)
@@ -455,7 +455,7 @@ def test_round_trip_fuel_cost():
         fuel_price_inr=102.0,
     )
     assert est["intercity_travel_inr"] == 52
-    assert "round-trip fuel" in est["fee_basis"]
+    assert "round-trip bike fuel" in est["fee_basis"]
 
 
 def test_local_trip_excludes_stay_by_default():
@@ -553,3 +553,96 @@ def test_search_locations_uses_real_address_state_not_requested_state(monkeypatc
     results = location_service.search_locations_india("Hampi", limit=5, state=None)
     assert len(results) == 1
     assert results[0]["state"] == "Karnataka"
+
+
+def test_local_day_trip_college_and_attraction_pricing_acceptance():
+    from app.services.trip_service import calculate_pricing_estimate
+
+    # 1. College destination, 1 day, bike -> entry fees == 0, transit == 0, food == 300, fuel == 77
+    bike = calculate_pricing_estimate(
+        days=1,
+        travellers_count=2,
+        destination="APS College Somanahalli",
+        origin_city="Subramanyapura",
+        travel_mode="bike",
+        route_distance_km=16.98,
+        vehicle_mileage_kmpl=45.0,
+        fuel_price_inr=102.0,
+        preferences="Heritage landmarks, local food",
+    )
+    assert bike["is_local_day_trip"] is True
+    assert bike["destination_category"] == "errand/institution"
+    assert bike["entry_fees_inr"] == 0
+    assert bike["local_transport_inr"] == 0
+    assert bike["food_inr"] == 300
+    assert bike["intercity_travel_inr"] == 77
+
+    bike_park = calculate_pricing_estimate(
+        days=1,
+        travellers_count=2,
+        destination="APS College Somanahalli",
+        origin_city="Subramanyapura",
+        travel_mode="bike",
+        route_distance_km=16.98,
+        vehicle_mileage_kmpl=45.0,
+        fuel_price_inr=102.0,
+        include_parking=True,
+    )
+    assert bike_park["parking_inr"] == 30
+    assert bike_park["total_estimated_inr"] == 407
+    assert bike_park["estimated_min_inr"] == 350
+    assert bike_park["estimated_max_inr"] == 480
+
+    # 2. Same trip with car selected -> fuel == 231, changing mode changes only fuel/transport line
+    car = calculate_pricing_estimate(
+        days=1,
+        travellers_count=2,
+        destination="APS College Somanahalli",
+        origin_city="Subramanyapura",
+        travel_mode="car",
+        route_distance_km=16.98,
+        vehicle_mileage_kmpl=15.0,
+        fuel_price_inr=102.0,
+        preferences="Heritage landmarks, local food",
+    )
+    assert car["intercity_travel_inr"] == 231
+    assert car["food_inr"] == bike["food_inr"]
+    assert car["local_transport_inr"] == bike["local_transport_inr"]
+    assert car["entry_fees_inr"] == bike["entry_fees_inr"]
+
+    # 3. Attraction ("Lalbagh Botanical Garden") -> entry fees > 0
+    attraction = calculate_pricing_estimate(
+        days=1,
+        travellers_count=2,
+        destination="Lalbagh Botanical Garden",
+        origin_city="Subramanyapura",
+        travel_mode="car",
+        route_distance_km=12.0,
+    )
+    assert attraction["destination_category"] == "attraction"
+    assert attraction["entry_fees_inr"] > 0
+
+    # 4. Changing preferences text does not change the total
+    luxury_prefs = calculate_pricing_estimate(
+        days=1,
+        travellers_count=2,
+        destination="APS College Somanahalli",
+        origin_city="Subramanyapura",
+        travel_mode="car",
+        route_distance_km=16.98,
+        preferences="5-star luxury resort private cab",
+    )
+    assert luxury_prefs["total_estimated_inr"] == car["total_estimated_inr"]
+
+    # 5. Multi-day trip with hotel still uses existing higher-cost tier
+    multi_day = calculate_pricing_estimate(
+        days=3,
+        travellers_count=2,
+        destination="Jaipur",
+        origin_city="Delhi",
+        travel_mode="car",
+        route_distance_km=280.0,
+    )
+    assert multi_day["is_local_day_trip"] is False
+    assert multi_day["stay_inr"] > 0
+    assert multi_day["food_inr"] > 1000

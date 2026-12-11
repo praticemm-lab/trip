@@ -37,6 +37,8 @@ def estimate_trip_budget(
         fuel_price_inr=payload.fuel_price_inr,
         preferences=payload.preferences,
         include_stay=payload.include_stay,
+        include_parking=payload.include_parking,
+        destination_place_type=payload.destination_place_type,
     )
 
 

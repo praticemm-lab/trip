@@ -8,6 +8,25 @@ const MAX_COMFORTABLE_DAY_MINUTES = 570;
 const MAX_COMFORTABLE_DAY_STOPS = 5;
 export const LOCAL_TRIP_MAX_KM = 50;
 
+const ERRAND_INSTITUTION_KEYWORDS = [
+  'college', 'university', 'school', 'institute', 'office',
+  'hospital', 'bank', 'campus', 'tech park', 'railway station', 'airport',
+];
+const ATTRACTION_KEYWORDS = [
+  'temple', 'fort', 'palace', 'museum', 'park', 'falls', 'zoo', 'beach', 'garden',
+];
+
+export function classifyDestinationCategory(destination: string, placeType?: string | null): 'errand/institution' | 'attraction' | 'default' {
+  const haystack = `${destination || ''} ${placeType || ''}`.toLowerCase();
+  if (ERRAND_INSTITUTION_KEYWORDS.some((k) => haystack.includes(k))) return 'errand/institution';
+  if (ATTRACTION_KEYWORDS.some((k) => haystack.includes(k))) return 'attraction';
+  return 'default';
+}
+
+function roundToNearest10(value: number): number {
+  return Math.round(value / 10) * 10;
+}
+
 function getAiClient(): GoogleGenAI | null {
   const apiKey = config.geminiApiKey || process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
@@ -93,25 +112,49 @@ export function calculatePricingEstimate(opts: {
   routeKm?: number;
   entrySource?: Array<{ category: string }>;
   includeStay?: boolean | null;
+  includeParking?: boolean;
+  destinationPlaceType?: string | null;
 }) {
   const days = Math.max(1, Math.floor(opts.days || 1));
   const travellers = Math.max(1, Math.floor(opts.travellersCount || 2));
   const nights = Math.max(0, days - 1);
   const rooms = Math.ceil(travellers / 2);
 
+  const destCategory = classifyDestinationCategory(opts.destination || '', opts.destinationPlaceType);
   const isLocalTrip =
     opts.routeDistanceKm !== null && opts.routeDistanceKm !== undefined && opts.routeDistanceKm <= LOCAL_TRIP_MAX_KM;
   const shouldIncludeStay =
     opts.includeStay !== null && opts.includeStay !== undefined ? opts.includeStay : !isLocalTrip;
+  const isLocalDayTrip =
+    days === 1 &&
+    opts.routeDistanceKm !== null &&
+    opts.routeDistanceKm !== undefined &&
+    opts.routeDistanceKm < LOCAL_TRIP_MAX_KM &&
+    !shouldIncludeStay;
 
   const [destFactor, rawDestTier] = destinationCostFactor(opts.destination || '', opts.destinationState);
   const [prefFactor, prefTier] = preferenceCostFactor(opts.preferences);
   const combinedFactor = destFactor * prefFactor;
 
-  const stayInr = shouldIncludeStay ? Math.round(nights * rooms * 2800 * combinedFactor) : 0;
-  const destTier = isLocalTrip && !shouldIncludeStay ? 'Local trip - no hotel stay included' : rawDestTier;
-  const foodInr = Math.round(days * travellers * 950 * combinedFactor);
-  const localTransportInr = Math.max(Math.round(days * 450 * destFactor), Math.round((opts.routeKm || 0) * 18));
+  let stayInr = 0;
+  let foodInr = 0;
+  let localTransportInr = 0;
+  let destTier = rawDestTier;
+
+  if (isLocalDayTrip) {
+    stayInr = 0;
+    const foodPerPerson = destCategory === 'errand/institution' ? 150 : 300;
+    foodInr = foodPerPerson * travellers;
+    localTransportInr = 0;
+    destTier = 'Local day trip';
+  } else {
+    stayInr = shouldIncludeStay ? Math.round(nights * rooms * 2800 * combinedFactor) : 0;
+    foodInr = Math.round(days * travellers * 950 * combinedFactor);
+    localTransportInr = Math.max(Math.round(days * 450 * destFactor), Math.round((opts.routeKm || 0) * 18));
+    if (isLocalTrip && !shouldIncludeStay) {
+      destTier = 'Local trip - no hotel stay included';
+    }
+  }
 
   const origin = (opts.originCity || '').trim();
   const dest = (opts.destination || '').trim();
@@ -126,10 +169,18 @@ export function calculatePricingEstimate(opts: {
     const mileage = Number(opts.vehicleMileageKmpl || 45.0);
     const fuelPrice = Number(opts.fuelPriceInr || 102.0);
     intercityTravelInr = Math.round(((opts.routeDistanceKm * 2) / Math.max(1.0, mileage)) * fuelPrice);
+  } else if (['bus', 'public_transport'].includes(mode) && opts.routeDistanceKm && opts.routeDistanceKm > 0) {
+    intercityTravelInr = Math.round(opts.routeDistanceKm * 2 * 2 * travellers);
   } else if (['walking', 'cycling', 'bus', 'public_transport'].includes(mode)) {
     intercityTravelInr = 0;
-  } else if (origin && dest && origin.toLowerCase() !== dest.toLowerCase()) {
+  } else if (origin && dest && origin.toLowerCase() !== dest.toLowerCase() && !isLocalTrip) {
     intercityTravelInr = Math.round(travellers * 2400 * (destFactor > 1.1 ? 1.2 : 1.0));
+  }
+
+  let parkingInr = 0;
+  if (isLocalDayTrip && opts.includeParking) {
+    if (['driving', 'car'].includes(mode)) parkingInr = 60;
+    else if (mode === 'bike') parkingInr = 30;
   }
 
   const feeMap: Record<string, number> = {
@@ -143,25 +194,27 @@ export function calculatePricingEstimate(opts: {
   let entryFeesInr: number;
   if (opts.entrySource && opts.entrySource.length > 0) {
     entryFeesInr = opts.entrySource.reduce((sum, item) => sum + (feeMap[item.category] ?? 100), 0) * travellers;
+  } else if (destCategory === 'attraction') {
+    entryFeesInr = Math.round(days * travellers * 200);
   } else {
-    entryFeesInr = Math.round(days * travellers * 200 * prefFactor);
+    entryFeesInr = 0;
   }
 
-  const dailyVariableTotal = stayInr + foodInr + localTransportInr + entryFeesInr;
+  const dailyVariableTotal = stayInr + foodInr + localTransportInr + entryFeesInr + parkingInr;
   const fixedTotal = intercityTravelInr;
   const transportationCostInr = localTransportInr + intercityTravelInr;
   const totalEstimatedInr = dailyVariableTotal + fixedTotal;
-  const estimatedMinInr = Math.round(totalEstimatedInr * 0.85);
-  const estimatedMaxInr = Math.round(totalEstimatedInr * 1.18);
+  const estimatedMinInr = roundToNearest10(totalEstimatedInr * 0.85);
+  const estimatedMaxInr = roundToNearest10(totalEstimatedInr * 1.18);
   const dailyCostInr = Math.round(dailyVariableTotal / days);
   const perPersonInr = Math.round(totalEstimatedInr / travellers);
   const budgetDeltaInr =
     opts.budgetInr !== null && opts.budgetInr !== undefined ? opts.budgetInr - totalEstimatedInr : null;
 
   const modeNote = ['car', 'driving', 'bike'].includes(mode)
-    ? 'plus estimated round-trip fuel cost (tolls excluded).'
+    ? `plus estimated round-trip ${mode} fuel cost (tolls excluded).`
     : ['bus', 'public_transport'].includes(mode)
-      ? 'live bus/train fares are not included because no transit fare API is connected.'
+      ? 'plus estimated round-trip bus/transit fare (Rs 2/km per person, estimated; no live transit API).'
       : `travel mode: ${mode}.`;
 
   return {
@@ -171,21 +224,26 @@ export function calculatePricingEstimate(opts: {
     food_inr: foodInr,
     local_transport_inr: localTransportInr,
     intercity_travel_inr: intercityTravelInr,
+    parking_inr: parkingInr,
     transportation_cost_inr: transportationCostInr,
     entry_fees_inr: entryFeesInr,
     daily_cost_inr: dailyCostInr,
     daily_expenses_total_inr: dailyVariableTotal,
     fixed_cost_inr: fixedTotal,
     destination_tier: destTier,
+    destination_category: destCategory,
     preference_tier: prefTier,
     is_local_trip: isLocalTrip,
+    is_local_day_trip: isLocalDayTrip,
     total_estimated_inr: totalEstimatedInr,
     estimated_min_inr: estimatedMinInr,
     estimated_max_inr: estimatedMaxInr,
     per_person_inr: perPersonInr,
     budget_inr: opts.budgetInr ?? null,
     budget_delta_inr: budgetDeltaInr,
-    fee_basis: `Estimated ${prefTier.toLowerCase()} rates (${destTier} tier): daily stay, food, local transit & entry fees, ${modeNote}`,
+    fee_basis: `Estimated ${isLocalDayTrip ? 'local day trip' : prefTier.toLowerCase()} rates (${destTier}): ${
+      isLocalDayTrip ? 'food & entry fees' : 'daily stay, food, local transit & entry fees'
+    }, ${modeNote}`,
   };
 }
 
@@ -346,6 +404,7 @@ export async function createTripForUser(
     budget_inr?: number | null;
     preferences?: string | null;
     include_stay?: boolean | null;
+    include_parking?: boolean | null;
   }
 ) {
   const computedDays = computeDaysFromDates(payload.start_date, payload.end_date);
@@ -398,6 +457,7 @@ export async function createTripForUser(
     fuelPriceInr: payload.fuel_price_inr ?? null,
     preferences: payload.preferences || null,
     includeStay: payload.include_stay ?? null,
+    includeParking: Boolean(payload.include_parking),
   });
 
   const now = new Date().toISOString();

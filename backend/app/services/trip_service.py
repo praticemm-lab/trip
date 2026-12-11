@@ -13,6 +13,27 @@ from app.services.location_service import geocode_place_accurate, haversine_km, 
 
 LOCAL_TRIP_MAX_KM = 50
 
+ERRAND_INSTITUTION_KEYWORDS = (
+    "college", "university", "school", "institute", "office",
+    "hospital", "bank", "campus", "tech park", "railway station", "airport",
+)
+ATTRACTION_KEYWORDS = (
+    "temple", "fort", "palace", "museum", "park", "falls", "zoo", "beach", "garden",
+)
+
+
+def classify_destination_category(destination: str, place_type: Optional[str] = None) -> str:
+    haystack = f"{destination or ''} {place_type or ''}".lower()
+    if any(k in haystack for k in ERRAND_INSTITUTION_KEYWORDS):
+        return "errand/institution"
+    if any(k in haystack for k in ATTRACTION_KEYWORDS):
+        return "attraction"
+    return "default"
+
+
+def _round_to_nearest_10(value: float) -> int:
+    return int(round(value / 10.0) * 10)
+
 
 def _destination_cost_factor(destination: str, state: Optional[str]) -> tuple[float, str]:
     haystack = f"{destination} {state or ''}".lower()
@@ -56,6 +77,8 @@ def calculate_pricing_estimate(
     route_km: float = 0.0,
     entry_source: Optional[list] = None,
     include_stay: Optional[bool] = None,
+    include_parking: bool = False,
+    destination_place_type: Optional[str] = None,
 ) -> dict:
     """Compute a dynamic, transparent INR cost breakdown separating daily costs, transport, and fixed costs."""
     days = max(1, int(days or 1))
@@ -63,18 +86,29 @@ def calculate_pricing_estimate(
     nights = max(0, days - 1)
     rooms = math.ceil(travellers / 2)
 
+    dest_category = classify_destination_category(destination, destination_place_type)
     is_local_trip = bool(route_distance_km is not None and route_distance_km <= LOCAL_TRIP_MAX_KM)
     should_include_stay = include_stay if include_stay is not None else (not is_local_trip)
+    is_local_day_trip = bool(
+        days == 1 and route_distance_km is not None and route_distance_km < LOCAL_TRIP_MAX_KM and not should_include_stay
+    )
 
     dest_factor, dest_tier = _destination_cost_factor(destination, destination_state)
     pref_factor, pref_tier = _preference_cost_factor(preferences)
     combined_factor = dest_factor * pref_factor
 
-    stay_inr = round(nights * rooms * 2800 * combined_factor) if should_include_stay else 0
-    if is_local_trip and not should_include_stay:
-        dest_tier = "Local trip - no hotel stay included"
-    food_inr = round(days * travellers * 950 * combined_factor)
-    local_transport_inr = max(round(days * 450 * dest_factor), round(route_km * 18))
+    if is_local_day_trip:
+        stay_inr = 0
+        food_per_person = 150 if dest_category == "errand/institution" else 300
+        food_inr = food_per_person * travellers
+        local_transport_inr = 0
+        dest_tier = "Local day trip"
+    else:
+        stay_inr = round(nights * rooms * 2800 * combined_factor) if should_include_stay else 0
+        food_inr = round(days * travellers * 950 * combined_factor)
+        local_transport_inr = max(round(days * 450 * dest_factor), round(route_km * 18))
+        if is_local_trip and not should_include_stay:
+            dest_tier = "Local trip - no hotel stay included"
 
     origin = (origin_city or "").strip()
     dest = (destination or "").strip()
@@ -87,12 +121,21 @@ def calculate_pricing_estimate(
         mileage = float(vehicle_mileage_kmpl or 45.0)
         fuel_price = float(fuel_price_inr or 102.0)
         intercity_travel_inr = round(((route_distance_km * 2.0) / max(1.0, mileage)) * fuel_price)
+    elif mode in ("bus", "public_transport") and route_distance_km and route_distance_km > 0:
+        intercity_travel_inr = round(route_distance_km * 2.0 * 2.0 * travellers)
     elif mode in ("walking", "cycling", "bus", "public_transport"):
         intercity_travel_inr = 0
-    elif origin and dest and origin.lower() != dest.lower():
+    elif origin and dest and origin.lower() != dest.lower() and not is_local_trip:
         intercity_travel_inr = round(travellers * 2400 * (1.2 if dest_factor > 1.1 else 1.0))
     else:
         intercity_travel_inr = 0
+
+    parking_inr = 0
+    if is_local_day_trip and include_parking:
+        if mode in ("driving", "car"):
+            parking_inr = 60
+        elif mode == "bike":
+            parking_inr = 30
 
     fee_map = {
         "Landmark": 150,
@@ -103,15 +146,17 @@ def calculate_pricing_estimate(
     }
     if entry_source:
         entry_fees_inr = sum(fee_map.get(item.category, 100) for item in entry_source) * travellers
+    elif dest_category == "attraction":
+        entry_fees_inr = round(days * travellers * 200)
     else:
-        entry_fees_inr = round(days * travellers * 200 * pref_factor)
+        entry_fees_inr = 0
 
-    daily_variable_total = stay_inr + food_inr + local_transport_inr + entry_fees_inr
+    daily_variable_total = stay_inr + food_inr + local_transport_inr + entry_fees_inr + parking_inr
     fixed_total = intercity_travel_inr
     transportation_cost_inr = local_transport_inr + intercity_travel_inr
     total_estimated_inr = daily_variable_total + fixed_total
-    estimated_min_inr = round(total_estimated_inr * 0.85)
-    estimated_max_inr = round(total_estimated_inr * 1.18)
+    estimated_min_inr = _round_to_nearest_10(total_estimated_inr * 0.85)
+    estimated_max_inr = _round_to_nearest_10(total_estimated_inr * 1.18)
     daily_cost_inr = round(daily_variable_total / days)
     per_person_inr = round(total_estimated_inr / travellers)
     budget_delta_inr = (budget_inr - total_estimated_inr) if budget_inr is not None else None
@@ -123,14 +168,17 @@ def calculate_pricing_estimate(
         "food_inr": food_inr,
         "local_transport_inr": local_transport_inr,
         "intercity_travel_inr": intercity_travel_inr,
+        "parking_inr": parking_inr,
         "transportation_cost_inr": transportation_cost_inr,
         "entry_fees_inr": entry_fees_inr,
         "daily_cost_inr": daily_cost_inr,
         "daily_expenses_total_inr": daily_variable_total,
         "fixed_cost_inr": fixed_total,
         "destination_tier": dest_tier,
+        "destination_category": dest_category,
         "preference_tier": pref_tier,
         "is_local_trip": is_local_trip,
+        "is_local_day_trip": is_local_day_trip,
         "total_estimated_inr": total_estimated_inr,
         "estimated_min_inr": estimated_min_inr,
         "estimated_max_inr": estimated_max_inr,
@@ -138,11 +186,13 @@ def calculate_pricing_estimate(
         "budget_inr": budget_inr,
         "budget_delta_inr": budget_delta_inr,
         "fee_basis": (
-            f"Estimated {pref_tier.lower()} rates ({dest_tier} tier): daily stay, food, local transit & entry fees, "
+            f"Estimated {'local day trip' if is_local_day_trip else pref_tier.lower()} rates ({dest_tier}): "
+            + ("food & entry fees" if is_local_day_trip else "daily stay, food, local transit & entry fees")
+            + ", "
             + (
-                "plus estimated round-trip fuel cost (tolls excluded)."
+                f"plus estimated round-trip {mode} fuel cost (tolls excluded)."
                 if mode in ("car", "driving", "bike")
-                else "live bus/train fares are not included because no transit fare API is connected."
+                else "plus estimated round-trip bus/transit fare (Rs 2/km per person, estimated; no live transit API)."
                 if mode in ("bus", "public_transport")
                 else f"travel mode: {mode}."
             )
@@ -295,6 +345,8 @@ def create_trip(db: Session, user_id: int, payload: TripCreate) -> Trip:
         fuel_price_inr=payload.fuel_price_inr,
         preferences=payload.preferences,
         include_stay=payload.include_stay,
+        include_parking=payload.include_parking,
+        destination_place_type=payload.destination_place_type,
     )
     final_budget = payload.budget_inr if payload.budget_inr is not None else estimated["total_estimated_inr"]
 

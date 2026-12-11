@@ -153,7 +153,7 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => expect(screen.getByText('Route fuel (round trip)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Route fuel \(round trip/i)).toBeInTheDocument());
     expect(screen.getByText('Stay')).toBeInTheDocument();
     expect(screen.getByText('Food')).toBeInTheDocument();
     expect(screen.getByText('Local transit')).toBeInTheDocument();
@@ -178,7 +178,7 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
       fuelPriceInr: 102,
     });
     expect(est.intercity_travel_inr).toBe(52);
-    expect(est.fee_basis).toMatch(/round-trip fuel/i);
+    expect(est.fee_basis).toMatch(/round-trip (?:car |bike |driving )?fuel/i);
   });
 
   it('excludes hotel stay for local trips <= 50 km unless includeStay=true', () => {
@@ -218,14 +218,59 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     expect(localWithStay.stay_inr).toBeGreaterThan(0);
   });
 
-  it('computes walking duration at 4.8 km/h, labels road distance, and flags >25 km as not practical on foot', () => {
+  it('computes walking duration at 4.8 km/h and flags >25 km as not practical on foot', () => {
     const shortWalk = formatWalkingEstimate(11.47);
-    expect(shortWalk.dist).toBe('11.47 km ≈ (road distance)');
+    expect(shortWalk.dist).toBe('11.47 km');
     expect(shortWalk.dur).toBe('2 hr 23 min');
 
     const longWalk = formatWalkingEstimate(30);
-    expect(longWalk.dist).toBe('30 km ≈ (road distance)');
+    expect(longWalk.dist).toBe('30 km');
     expect(longWalk.dur).toBe('Not practical on foot');
+  });
+
+  it('prices local day trip to college vs attraction accurately in server/trips.ts', () => {
+    const bike = calculatePricingEstimate({
+      days: 1,
+      travellersCount: 2,
+      destination: 'APS College Somanahalli',
+      originCity: 'Subramanyapura',
+      travelMode: 'bike',
+      routeDistanceKm: 16.98,
+      vehicleMileageKmpl: 45,
+      fuelPriceInr: 102,
+      preferences: 'Heritage landmarks, local food',
+      includeParking: true,
+    });
+    expect(bike.entry_fees_inr).toBe(0);
+    expect(bike.local_transport_inr).toBe(0);
+    expect(bike.food_inr).toBe(300);
+    expect(bike.intercity_travel_inr).toBe(77);
+    expect(bike.parking_inr).toBe(30);
+    expect(bike.total_estimated_inr).toBe(407);
+
+    const car = calculatePricingEstimate({
+      days: 1,
+      travellersCount: 2,
+      destination: 'APS College Somanahalli',
+      originCity: 'Subramanyapura',
+      travelMode: 'car',
+      routeDistanceKm: 16.98,
+      vehicleMileageKmpl: 15,
+      fuelPriceInr: 102,
+      preferences: '5-star luxury resort',
+    });
+    expect(car.intercity_travel_inr).toBe(231);
+    expect(car.food_inr).toBe(300);
+
+    const attraction = calculatePricingEstimate({
+      days: 1,
+      travellersCount: 2,
+      destination: 'Lalbagh Botanical Garden',
+      originCity: 'Subramanyapura',
+      travelMode: 'car',
+      routeDistanceKm: 12,
+    });
+    expect(attraction.entry_fees_inr).toBeGreaterThan(0);
   });
 
   it('lights up step 5 progress badge when route exists and highlights first incomplete step', () => {

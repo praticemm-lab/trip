@@ -548,6 +548,8 @@ export function createApiRouter() {
           fuelPriceInr: body.fuel_price_inr,
           preferences: body.preferences,
           includeStay: typeof body.include_stay === 'boolean' ? body.include_stay : null,
+          includeParking: Boolean(body.include_parking),
+          destinationPlaceType: typeof body.destination_place_type === 'string' ? body.destination_place_type : null,
         })
       );
     })

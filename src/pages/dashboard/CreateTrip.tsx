@@ -51,7 +51,7 @@ function formatDuration(minutes: number): string {
 
 export function formatWalkingEstimate(distanceKm: number | undefined | null): { dist: string; dur: string } {
   if (!distanceKm || distanceKm <= 0) return { dist: '—', dur: '—' };
-  const dist = `${distanceKm} km ≈ (road distance)`;
+  const dist = `${distanceKm} km`;
   if (distanceKm > 25) return { dist, dur: 'Not practical on foot' };
   const minutes = Math.round((distanceKm / 4.8) * 60);
   return { dist, dur: formatDuration(minutes) };
@@ -132,6 +132,7 @@ export const CreateTrip: React.FC = () => {
   const [budgetInr, setBudgetInr] = useState('');
   const [budgetManuallyEdited, setBudgetManuallyEdited] = useState(false);
   const [includeStayOverride, setIncludeStayOverride] = useState<boolean | null>(null);
+  const [includeParking, setIncludeParking] = useState(false);
   const [estimate, setEstimate] = useState<PricingBreakdown | null>(null);
   const [estimatingBudget, setEstimatingBudget] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -224,6 +225,7 @@ export const CreateTrip: React.FC = () => {
           end_date: endDate || undefined,
           preferences: preferences.trim() || undefined,
           include_stay: includeStay,
+          include_parking: includeParking,
         });
         if (estimateSeqRef.current === seq) {
           setEstimate(res);
@@ -240,7 +242,7 @@ export const CreateTrip: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [
     days, startDate, endDate, todayStr, travellersCount, destination, destinationState,
-    originCity, travelMode, routeInfo, mileageKmpl, fuelPriceInr, preferences, budgetManuallyEdited, includeStay,
+    originCity, travelMode, routeInfo, mileageKmpl, fuelPriceInr, preferences, budgetManuallyEdited, includeStay, includeParking,
   ]);
 
   const handleLookupOrigin = async (overrideQuery?: string) => {
@@ -503,6 +505,7 @@ export const CreateTrip: React.FC = () => {
         budget_inr: budgetInr ? Number(budgetInr) : undefined,
         preferences: preferences.trim() || undefined,
         include_stay: includeStay,
+        include_parking: includeParking,
       });
       navigate(`/trips/${created.id}/planner`);
     } catch (err) {
@@ -760,6 +763,26 @@ export const CreateTrip: React.FC = () => {
               </div>
             ) : null}
 
+            {/* Travel Mode Selector */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+              <span className="text-muted" style={{ fontSize: '0.78rem', marginRight: '0.25rem' }}>Travel mode:</span>
+              {([
+                { id: 'car', label: 'Car' },
+                { id: 'bike', label: 'Bike' },
+                { id: 'bus', label: 'Bus' },
+                { id: 'walking', label: 'Walking' },
+              ] as Array<{ id: CreateTravelMode; label: string }>).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`btn btn-sm ${travelMode === m.id ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setTravelMode(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
             {/* MakeMyTrip-style 5-Mode Selector & Comparison Table */}
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
@@ -798,7 +821,9 @@ export const CreateTrip: React.FC = () => {
                       label: 'Bus',
                       dist: routeInfo?.total_distance_km ? `${routeInfo.total_distance_km} km` : '—',
                       dur: routeInfo?.total_duration_minutes ? `~${formatDuration(Math.round(routeInfo.total_duration_minutes * 1.25))} road` : '—',
-                      cost: 'Live bus fares & schedules unavailable (no bus API connected)',
+                      cost: routeInfo?.total_distance_km
+                        ? `~${formatInr(Math.round(routeInfo.total_distance_km * 2 * 2 * travellersCount))} estimated (₹2/km/person; no live bus API)`
+                        : 'Estimated ₹2/km/person (no live bus API)',
                     },
                     {
                       id: 'public_transport' as CreateTravelMode,
@@ -1005,6 +1030,17 @@ export const CreateTrip: React.FC = () => {
               />
               <span>Include hotel stay</span>
             </label>
+            {(estimate?.is_local_day_trip || (isLocalRoute && (computeDaysInclusive(startDate, endDate) ?? days) === 1 && !includeStay)) &&
+              (travelMode === 'car' || travelMode === 'bike') && (
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={includeParking}
+                    onChange={(e) => setIncludeParking(e.target.checked)}
+                  />
+                  <span>Include parking ({travelMode === 'bike' ? '₹30' : '₹60'})</span>
+                </label>
+              )}
             {(estimate?.is_local_trip || isLocalRoute) && !includeStay && (
               <span className="text-muted" style={{ fontSize: '0.78rem' }}>
                 Local trip detected - hotel stay not included.
@@ -1015,7 +1051,10 @@ export const CreateTrip: React.FC = () => {
           {estimate && (
             <div style={{ padding: '0.875rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg)', display: 'grid', gap: '0.35rem', fontSize: '0.825rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Estimated Range ({estimate.days} days, {estimate.travellers_count} travellers)</span>
+                <span>
+                  Estimated Range ({estimate.days} {estimate.days === 1 ? 'day' : 'days'},{' '}
+                  {estimate.travellers_count} {estimate.travellers_count === 1 ? 'traveller' : 'travellers'})
+                </span>
                 <span className="text-mono" style={{ fontWeight: 600 }}>
                   {formatInr(estimate.estimated_min_inr || estimate.total_estimated_inr)} – {formatInr(estimate.estimated_max_inr || estimate.total_estimated_inr)}
                 </span>
@@ -1036,8 +1075,20 @@ export const CreateTrip: React.FC = () => {
                 <span>Entry fees</span>
                 <span className="text-mono">{formatInr(estimate.entry_fees_inr)}</span>
               </div>
+              {Boolean(estimate.parking_inr) && (
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Parking</span>
+                  <span className="text-mono">{formatInr(estimate.parking_inr || 0)}</span>
+                </div>
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Route fuel (round trip)</span>
+                <span>
+                  {travelMode === 'bus' || travelMode === 'public_transport'
+                    ? 'Bus / transit (round trip, estimated)'
+                    : travelMode === 'walking'
+                      ? 'Walking (round trip)'
+                      : `Route fuel (round trip · ${travelMode === 'bike' ? 'Bike' : 'Car'})`}
+                </span>
                 <span className="text-mono">{formatInr(estimate.intercity_travel_inr)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '0.35rem', marginTop: '0.15rem', fontWeight: 600 }}>

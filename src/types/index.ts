@@ -95,14 +95,17 @@ export interface PricingBreakdown {
   food_inr: number;
   local_transport_inr: number;
   intercity_travel_inr: number;
+  parking_inr?: number;
   transportation_cost_inr?: number;
   entry_fees_inr: number;
   daily_cost_inr?: number;
   daily_expenses_total_inr?: number;
   fixed_cost_inr?: number;
   destination_tier?: string;
+  destination_category?: string;
   preference_tier?: string;
   is_local_trip?: boolean;
+  is_local_day_trip?: boolean;
   total_estimated_inr: number;
   estimated_min_inr?: number;
   estimated_max_inr?: number;

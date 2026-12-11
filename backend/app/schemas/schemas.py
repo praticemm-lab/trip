@@ -216,6 +216,8 @@ class TripCreate(BaseModel):
     budget_inr: Optional[int] = Field(default=None, ge=0)
     preferences: Optional[str] = None
     include_stay: Optional[bool] = None
+    include_parking: bool = False
+    destination_place_type: Optional[str] = None
 
 
 class TripUpdate(BaseModel):
@@ -239,6 +241,8 @@ class TripUpdate(BaseModel):
     budget_inr: Optional[int] = Field(default=None, ge=0)
     preferences: Optional[str] = None
     include_stay: Optional[bool] = None
+    include_parking: bool = False
+    destination_place_type: Optional[str] = None
 
 
 class TripEstimateRequest(BaseModel):
@@ -255,6 +259,8 @@ class TripEstimateRequest(BaseModel):
     end_date: Optional[str] = None
     preferences: Optional[str] = None
     include_stay: Optional[bool] = None
+    include_parking: bool = False
+    destination_place_type: Optional[str] = None
 
 
 class PricingBreakdownOut(BaseModel):
@@ -264,14 +270,17 @@ class PricingBreakdownOut(BaseModel):
     food_inr: int
     local_transport_inr: int
     intercity_travel_inr: int
+    parking_inr: int = 0
     transportation_cost_inr: int = 0
     entry_fees_inr: int
     daily_cost_inr: int = 0
     daily_expenses_total_inr: int = 0
     fixed_cost_inr: int = 0
     destination_tier: str = "Standard"
+    destination_category: str = "default"
     preference_tier: str = "Balanced"
     is_local_trip: bool = False
+    is_local_day_trip: bool = False
     total_estimated_inr: int
     estimated_min_inr: int = 0
     estimated_max_inr: int = 0
