@@ -9,7 +9,7 @@ import { AuthProvider } from '@/features/auth/AuthContext';
 import { Explore } from '@/pages/public/Explore';
 import { Login } from '@/pages/auth/Login';
 import { Register } from '@/pages/auth/Register';
-import { CreateTrip, formatWalkingEstimate } from '@/pages/dashboard/CreateTrip';
+import { CreateTrip, formatWalkingEstimate, getStepBadgeStates } from '@/pages/dashboard/CreateTrip';
 import { NearbyPlaces } from '@/pages/dashboard/NearbyPlaces';
 
 describe('RAAHI Public, Auth & Core Workflow Views', () => {
@@ -225,5 +225,23 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     const longWalk = formatWalkingEstimate(30);
     expect(longWalk.dist).toBe('30 km ≈ (road distance)');
     expect(longWalk.dur).toBe('Not practical on foot');
+  });
+
+  it('lights up step 5 progress badge when route exists and highlights first incomplete step', () => {
+    const states = getStepBadgeStates({
+      originCity: 'Bengaluru',
+      destination: 'Mysuru',
+      hasRoute: true,
+      title: '',
+    });
+    expect(states).toEqual([true, true, true, true, true, true]);
+
+    const partial = getStepBadgeStates({
+      originCity: 'Bengaluru',
+      destination: '',
+      hasRoute: false,
+      title: 'Weekend Trip',
+    });
+    expect(partial).toEqual([true, true, false, false, false, true]);
   });
 });

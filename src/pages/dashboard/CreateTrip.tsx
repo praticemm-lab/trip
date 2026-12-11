@@ -57,6 +57,24 @@ export function formatWalkingEstimate(distanceKm: number | undefined | null): { 
   return { dist, dur: formatDuration(minutes) };
 }
 
+export function getStepBadgeStates(params: {
+  originCity: string;
+  destination: string;
+  hasRoute: boolean;
+  title: string;
+}): boolean[] {
+  const completed = [
+    Boolean(params.originCity.trim()),
+    Boolean(params.destination.trim()),
+    params.hasRoute,
+    params.hasRoute,
+    params.hasRoute,
+    Boolean(params.title.trim()),
+  ];
+  const firstIncomplete = completed.indexOf(false);
+  return completed.map((done, idx) => done || idx === firstIncomplete);
+}
+
 export const CreateTrip: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -123,13 +141,16 @@ export const CreateTrip: React.FC = () => {
   const searchSeqRef = useRef(0);
   const comboboxRef = useRef<HTMLDivElement | null>(null);
 
-  const activeStep = useMemo(() => {
-    if (!originCity.trim()) return 1;
-    if (!destination.trim()) return 2;
-    if (!routeInfo && originCoords && destinationCoords) return 3;
-    if (!startDate || !endDate) return 4;
-    return 6;
-  }, [originCity, destination, routeInfo, originCoords, destinationCoords, startDate, endDate]);
+  const stepHighlighted = useMemo(
+    () =>
+      getStepBadgeStates({
+        originCity,
+        destination,
+        hasRoute: Boolean(routeInfo),
+        title,
+      }),
+    [originCity, destination, routeInfo, title]
+  );
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -507,8 +528,7 @@ export const CreateTrip: React.FC = () => {
         {/* 6-Step Progress Indicator */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '1.25rem' }}>
           {STEPS.map((label, idx) => {
-            const stepNum = idx + 1;
-            const reached = stepNum <= activeStep;
+            const reached = stepHighlighted[idx];
             return (
               <span
                 key={label}
