@@ -314,3 +314,10 @@ def test_password_change_revokes_other_sessions():
         headers=hdr_a,
     )
     assert restore.status_code == 200
+
+
+def test_migration_datetime_type_by_dialect():
+    from app.main import _datetime_column_type
+
+    assert _datetime_column_type("postgresql") == "TIMESTAMP WITH TIME ZONE"
+    assert _datetime_column_type("sqlite") == "DATETIME"

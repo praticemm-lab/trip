@@ -11,14 +11,19 @@ from app.routers import auth, itinerary, locations, places, trips, two_factor, u
 settings = get_settings()
 
 
+def _datetime_column_type(dialect_name: str) -> str:
+    return "TIMESTAMP WITH TIME ZONE" if dialect_name == "postgresql" else "DATETIME"
+
+
 def _ensure_migrations() -> None:
     insp = inspect(engine)
+    dt_type = _datetime_column_type(engine.dialect.name)
     if insp.has_table("users"):
         user_cols = {c["name"] for c in insp.get_columns("users")}
         user_migrations = [
             ("date_of_birth", "ALTER TABLE users ADD COLUMN date_of_birth VARCHAR(16)"),
             ("privacy_policy_version", "ALTER TABLE users ADD COLUMN privacy_policy_version VARCHAR(32)"),
-            ("privacy_policy_accepted_at", "ALTER TABLE users ADD COLUMN privacy_policy_accepted_at DATETIME"),
+            ("privacy_policy_accepted_at", f"ALTER TABLE users ADD COLUMN privacy_policy_accepted_at {dt_type}"),
         ]
         with engine.begin() as conn:
             for col_name, ddl in user_migrations:
