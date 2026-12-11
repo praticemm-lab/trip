@@ -974,16 +974,28 @@ export const CreateTrip: React.FC = () => {
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Transportation Cost (Local + Route/Intercity)</span>
-                <span className="text-mono">{formatInr(estimate.transportation_cost_inr ?? (estimate.local_transport_inr + estimate.intercity_travel_inr))}</span>
+                <span>Stay</span>
+                <span className="text-mono">{formatInr(estimate.stay_inr)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Daily Expenses (Stay + Food + Local Transit + Entry)</span>
-                <span className="text-mono">{formatInr(estimate.daily_expenses_total_inr ?? (estimate.stay_inr + estimate.food_inr + estimate.local_transport_inr + estimate.entry_fees_inr))}</span>
+                <span>Food</span>
+                <span className="text-mono">{formatInr(estimate.food_inr)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Fixed Expenses (Route / Intercity Transport)</span>
-                <span className="text-mono">{formatInr(estimate.fixed_cost_inr ?? estimate.intercity_travel_inr)}</span>
+                <span>Local transit</span>
+                <span className="text-mono">{formatInr(estimate.local_transport_inr)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Entry fees</span>
+                <span className="text-mono">{formatInr(estimate.entry_fees_inr)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Route fuel (round trip)</span>
+                <span className="text-mono">{formatInr(estimate.intercity_travel_inr)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '0.35rem', marginTop: '0.15rem', fontWeight: 600 }}>
+                <span>Total</span>
+                <span className="text-mono">{formatInr(estimate.total_estimated_inr)}</span>
               </div>
               <div className="text-muted" style={{ fontSize: '0.74rem', marginTop: '0.15rem' }}>
                 {estimate.fee_basis}

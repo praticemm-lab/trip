@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { authService } from '@/services/authService';
+import { tripService } from '@/services/tripService';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { Explore } from '@/pages/public/Explore';
 import { Login } from '@/pages/auth/Login';
@@ -116,5 +117,50 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
 
     await waitFor(() => expect(localStorage.getItem('raahi_access_token')).toBeNull());
     meSpy.mockRestore();
+  });
+
+  it('renders non-overlapping budget breakdown rows that sum exactly to total_estimated_inr', async () => {
+    const estSpy = vi.spyOn(tripService, 'estimateBudget').mockResolvedValue({
+      travellers_count: 2,
+      days: 3,
+      stay_inr: 0,
+      food_inr: 5700,
+      local_transport_inr: 1350,
+      intercity_travel_inr: 52,
+      transportation_cost_inr: 1402,
+      entry_fees_inr: 1200,
+      daily_cost_inr: 2750,
+      daily_expenses_total_inr: 8250,
+      fixed_cost_inr: 52,
+      destination_tier: 'Local trip - no hotel stay included',
+      preference_tier: 'Balanced',
+      total_estimated_inr: 8302,
+      estimated_min_inr: 7057,
+      estimated_max_inr: 9796,
+      per_person_inr: 4151,
+      budget_inr: null,
+      budget_delta_inr: null,
+      fee_basis: 'Estimated balanced rates (Local trip - no hotel stay included): daily food, local transit & entry fees, plus estimated round-trip fuel cost (tolls excluded).',
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <CreateTrip />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('Route fuel (round trip)')).toBeInTheDocument());
+    expect(screen.getByText('Stay')).toBeInTheDocument();
+    expect(screen.getByText('Food')).toBeInTheDocument();
+    expect(screen.getByText('Local transit')).toBeInTheDocument();
+    expect(screen.getByText('Entry fees')).toBeInTheDocument();
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(screen.getByText('₹8,302')).toBeInTheDocument();
+    expect(screen.queryByText(/Transportation Cost/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Daily Expenses/i)).not.toBeInTheDocument();
+
+    estSpy.mockRestore();
   });
 });
