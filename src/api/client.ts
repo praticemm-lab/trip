@@ -1,9 +1,6 @@
-function resolveApiBase(): string {
+export function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
-  if (!configured || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(configured)) {
-    return '/api/v1';
-  }
-  return configured;
+  return configured || '/api/v1';
 }
 
 const API_BASE = resolveApiBase();

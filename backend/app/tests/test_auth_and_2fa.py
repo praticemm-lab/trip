@@ -303,8 +303,10 @@ def test_password_change_revokes_other_sessions():
     )
     assert pw_res.status_code == 200
 
-    # Session B is now revoked (401), Session A still works (200)
-    assert client.get("/api/v1/auth/me", headers=hdr_b).status_code == 401
+    # Session B is now revoked (401 + X-Session-Invalid: 1), Session A still works (200)
+    revoked_res = client.get("/api/v1/auth/me", headers=hdr_b)
+    assert revoked_res.status_code == 401
+    assert revoked_res.headers.get("X-Session-Invalid") == "1"
     assert client.get("/api/v1/auth/me", headers=hdr_a).status_code == 200
 
     # Restore original password for any subsequent tests

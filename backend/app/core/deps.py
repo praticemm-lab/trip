@@ -22,6 +22,7 @@ def _validate_and_touch_session(db: Session, payload: dict) -> None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session has been signed out. Please sign in again.",
+            headers={"X-Session-Invalid": "1"},
         )
 
     now = datetime.now(timezone.utc)
@@ -36,6 +37,7 @@ def _validate_and_touch_session(db: Session, payload: dict) -> None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired after 20 minutes of inactivity. Please sign in again.",
+            headers={"X-Session-Invalid": "1"},
         )
 
     if (now - last_act).total_seconds() >= 30:

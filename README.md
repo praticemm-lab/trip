@@ -41,8 +41,8 @@ RAAHI is a full-stack travel planning platform designed for travellers in India 
 │   ├── components/           # common/, navigation/, modals/, maps/, 3d/
 │   ├── features/auth/        # AuthContext
 │   ├── pages/
-│   │   ├── public/           # Home, Explore, Features, About, Contact
-│   │   ├── auth/             # Register, Login, VerifyOTP, ForgotPassword
+│   │   ├── public/           # Home, Explore, Features, About, Contact, PrivacyPolicy
+│   │   ├── auth/             # Register, Login, VerifyOTP
 │   │   └── dashboard/        # Dashboard, MyTrips, CreateTrip, TripPlanner, ItineraryView, TripDetails, NearbyPlaces, Notifications, Profile, Settings
 │   ├── services/             # authService.ts, tripService.ts
 │   ├── styles/               # variables.css, typography.css, animations.css, components.css, global.css
@@ -67,7 +67,21 @@ RAAHI is a full-stack travel planning platform designed for travellers in India 
 
 ## Setup & Running Locally
 
-### 1. Backend (FastAPI)
+You can run RAAHI in either of two modes:
+
+### Option A: All-in-One Express + Vite Server (Quick Start)
+
+```bash
+npm install
+copy .env.example .env
+npm run dev
+```
+
+- Serves both `/api/v1` (in-memory Express backend) and the Vite React frontend on `http://localhost:3000`.
+
+### Option B: FastAPI Backend + Vite Proxy (Full Database Persistence)
+
+1. **Backend (FastAPI)**
 
 ```bash
 cd backend
@@ -81,15 +95,16 @@ uvicorn app.main:app --reload --port 8000
 - **Database**: Connects to `DATABASE_URL` (PostgreSQL) by default and automatically falls back to SQLite (`raahi_dev.db`) if PostgreSQL is not running locally.
 - **API Docs**: Available at `http://127.0.0.1:8000/docs`.
 
-### 2. Frontend (React + TypeScript + Vite)
+2. **Frontend (Vite Dev Server proxying `/api` to FastAPI)**
 
 ```bash
 npm install
-copy .env.example .env
-npm run dev
+# PowerShell:
+$env:VITE_PROXY_TARGET="http://127.0.0.1:8000"; npx vite --port 5173
 ```
 
-- Opens on `http://localhost:5173`.
+- Opens on `http://localhost:5173` and proxies `/api` requests to FastAPI on `http://127.0.0.1:8000`.
+- Alternatively, set `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1` in `.env`.
 
 ---
 
