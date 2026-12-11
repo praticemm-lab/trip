@@ -250,8 +250,10 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     sessionStorage.setItem('raahi_setup_token', 'setup-tok');
     const initSpy = vi.spyOn(authService, 'init2faSetup').mockResolvedValue({
       secret: 'JBSWY3DPEHPK3PXP',
-      otpauth_url: 'otpauth://totp/RAAHI:test@raahi.in?secret=JBSWY3DPEHPK3PXP',
+      otpauth_uri: 'otpauth://totp/RAAHI:test@raahi.in?secret=JBSWY3DPEHPK3PXP',
       qr_code_data_url: 'data:image/png;base64,iVBORw0KGgo=',
+      issuer: 'RAAHI',
+      account_name: 'test@raahi.in',
     });
     const verifySpy = vi.spyOn(authService, 'verify2faSetup').mockResolvedValue({
       totp_enabled: true,
