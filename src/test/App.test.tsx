@@ -9,6 +9,7 @@ import { AuthProvider } from '@/features/auth/AuthContext';
 import { Explore } from '@/pages/public/Explore';
 import { Login } from '@/pages/auth/Login';
 import { Register } from '@/pages/auth/Register';
+import { VerifyOTP } from '@/pages/auth/VerifyOTP';
 import { CreateTrip, formatWalkingEstimate, getStepBadgeStates } from '@/pages/dashboard/CreateTrip';
 import { NearbyPlaces } from '@/pages/dashboard/NearbyPlaces';
 
@@ -243,5 +244,57 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
       title: 'Weekend Trip',
     });
     expect(partial).toEqual([true, true, false, false, false, true]);
+  });
+
+  it('requires saving recovery codes before continuing in VerifyOTP', async () => {
+    sessionStorage.setItem('raahi_setup_token', 'setup-tok');
+    const initSpy = vi.spyOn(authService, 'init2faSetup').mockResolvedValue({
+      secret: 'JBSWY3DPEHPK3PXP',
+      otpauth_url: 'otpauth://totp/RAAHI:test@raahi.in?secret=JBSWY3DPEHPK3PXP',
+      qr_code_data_url: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+    const verifySpy = vi.spyOn(authService, 'verify2faSetup').mockResolvedValue({
+      totp_enabled: true,
+      recovery_codes: ['AAAA-1111', 'BBBB-2222'],
+      access_token: 'acc-tok',
+      user: {
+        id: 1,
+        full_name: 'Test User',
+        email: 'test@raahi.in',
+        country_code: 'IN',
+        locale: 'en-IN',
+        timezone: 'Asia/Kolkata',
+        currency: 'INR',
+        totp_enabled: true,
+        created_at: new Date().toISOString(),
+      },
+      message: 'Enabled',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/verify-otp?mode=setup']}>
+        <AuthProvider>
+          <VerifyOTP />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const codeInput = await screen.findByLabelText(/6-digit verification code/i);
+    fireEvent.change(codeInput, { target: { value: '123456' } });
+    fireEvent.submit(codeInput.closest('form')!);
+
+    await waitFor(() => expect(screen.getByText('AAAA-1111')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Download codes \(\.txt\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy all/i })).toBeInTheDocument();
+
+    const continueBtn = screen.getByRole('button', { name: /Continue to Dashboard/i });
+    expect(continueBtn).toBeDisabled();
+
+    fireEvent.click(screen.getByLabelText(/I have saved these codes/i));
+    expect(continueBtn).not.toBeDisabled();
+
+    sessionStorage.removeItem('raahi_setup_token');
+    initSpy.mockRestore();
+    verifySpy.mockRestore();
   });
 });

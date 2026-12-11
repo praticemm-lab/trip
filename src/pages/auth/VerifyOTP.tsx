@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Copy, Check, ShieldCheck, KeyRound } from 'lucide-react';
+import { Copy, Check, Download, ShieldCheck, KeyRound } from 'lucide-react';
 import { Auth3DBackdrop } from '@/components/3d/Auth3DBackdrop';
 import { MagneticButton } from '@/components/animations/MagneticButton';
 import { StatusBanner } from '@/components/common/StatusBanner';
@@ -31,7 +31,19 @@ export const VerifyOTP: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [savedConfirmed, setSavedConfirmed] = useState(false);
+  const [copiedAllCodes, setCopiedAllCodes] = useState(false);
   const [pendingSession, setPendingSession] = useState<{ token: string; user: User } | null>(null);
+
+  useEffect(() => {
+    if (!recoveryCodes || recoveryCodes.length === 0) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [recoveryCodes]);
 
   useEffect(() => {
     if (mode !== 'setup') return;
@@ -154,7 +166,7 @@ export const VerifyOTP: React.FC = () => {
                     padding: '1rem',
                     borderRadius: 'var(--radius-md)',
                     backgroundColor: 'var(--color-bg-secondary)',
-                    marginBottom: '1.5rem',
+                    marginBottom: '1rem',
                   }}
                 >
                   {recoveryCodes.map((rc) => (
@@ -164,7 +176,56 @@ export const VerifyOTP: React.FC = () => {
                   ))}
                 </div>
 
-                <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={handleFinishSetup}>
+                <div style={{ display: 'flex', gap: '0.625rem', marginBottom: '1rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      const content = `RAAHI Recovery Codes\nKeep these one-time codes in a safe place.\n\n${recoveryCodes.join('\n')}\n`;
+                      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = 'raahi-recovery-codes.txt';
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    <Download size={14} /> Download codes (.txt)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(recoveryCodes.join('\n'));
+                      setCopiedAllCodes(true);
+                      window.setTimeout(() => setCopiedAllCodes(false), 2000);
+                    }}
+                  >
+                    {copiedAllCodes ? <Check size={14} /> : <Copy size={14} />} {copiedAllCodes ? 'Copied' : 'Copy all'}
+                  </button>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.84rem', marginBottom: '1rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={savedConfirmed}
+                    onChange={(e) => setSavedConfirmed(e.target.checked)}
+                  />
+                  <span>I have saved these codes</span>
+                </label>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: '100%' }}
+                  disabled={!savedConfirmed}
+                  onClick={handleFinishSetup}
+                >
                   Continue to Dashboard
                 </button>
               </div>
