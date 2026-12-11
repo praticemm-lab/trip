@@ -9,7 +9,7 @@ import { AuthProvider } from '@/features/auth/AuthContext';
 import { Explore } from '@/pages/public/Explore';
 import { Login } from '@/pages/auth/Login';
 import { Register } from '@/pages/auth/Register';
-import { CreateTrip } from '@/pages/dashboard/CreateTrip';
+import { CreateTrip, formatWalkingEstimate } from '@/pages/dashboard/CreateTrip';
 import { NearbyPlaces } from '@/pages/dashboard/NearbyPlaces';
 
 describe('RAAHI Public, Auth & Core Workflow Views', () => {
@@ -215,5 +215,15 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
       includeStay: true,
     });
     expect(localWithStay.stay_inr).toBeGreaterThan(0);
+  });
+
+  it('computes walking duration at 4.8 km/h, labels road distance, and flags >25 km as not practical on foot', () => {
+    const shortWalk = formatWalkingEstimate(11.47);
+    expect(shortWalk.dist).toBe('11.47 km ≈ (road distance)');
+    expect(shortWalk.dur).toBe('2 hr 23 min');
+
+    const longWalk = formatWalkingEstimate(30);
+    expect(longWalk.dist).toBe('30 km ≈ (road distance)');
+    expect(longWalk.dur).toBe('Not practical on foot');
   });
 });

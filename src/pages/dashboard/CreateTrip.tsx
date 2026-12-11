@@ -49,6 +49,14 @@ function formatDuration(minutes: number): string {
   return mins > 0 ? `${hrs} hr ${mins} min` : `${hrs} hr`;
 }
 
+export function formatWalkingEstimate(distanceKm: number | undefined | null): { dist: string; dur: string } {
+  if (!distanceKm || distanceKm <= 0) return { dist: '—', dur: '—' };
+  const dist = `${distanceKm} km ≈ (road distance)`;
+  if (distanceKm > 25) return { dist, dur: 'Not practical on foot' };
+  const minutes = Math.round((distanceKm / 4.8) * 60);
+  return { dist, dur: formatDuration(minutes) };
+}
+
 export const CreateTrip: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -782,14 +790,7 @@ export const CreateTrip: React.FC = () => {
                     {
                       id: 'walking' as CreateTravelMode,
                       label: 'Walking',
-                      dist: walkingRouteInfo?.total_distance_km
-                        ? `${walkingRouteInfo.total_distance_km} km`
-                        : routeInfo?.total_distance_km
-                          ? `${routeInfo.total_distance_km} km`
-                          : '—',
-                      dur: walkingRouteInfo?.total_duration_minutes
-                        ? formatDuration(walkingRouteInfo.total_duration_minutes)
-                        : '—',
+                      ...formatWalkingEstimate(walkingRouteInfo?.total_distance_km ?? routeInfo?.total_distance_km),
                       cost: '₹0 fuel cost',
                     },
                   ].map((row) => {
