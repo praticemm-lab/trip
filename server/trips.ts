@@ -113,11 +113,11 @@ export function calculatePricingEstimate(opts: {
   if (['driving', 'car'].includes(mode) && opts.routeDistanceKm && opts.routeDistanceKm > 0) {
     const mileage = Number(opts.vehicleMileageKmpl || 15.0);
     const fuelPrice = Number(opts.fuelPriceInr || 102.0);
-    intercityTravelInr = Math.round((opts.routeDistanceKm / Math.max(1.0, mileage)) * fuelPrice);
+    intercityTravelInr = Math.round(((opts.routeDistanceKm * 2) / Math.max(1.0, mileage)) * fuelPrice);
   } else if (mode === 'bike' && opts.routeDistanceKm && opts.routeDistanceKm > 0) {
     const mileage = Number(opts.vehicleMileageKmpl || 45.0);
     const fuelPrice = Number(opts.fuelPriceInr || 102.0);
-    intercityTravelInr = Math.round((opts.routeDistanceKm / Math.max(1.0, mileage)) * fuelPrice);
+    intercityTravelInr = Math.round(((opts.routeDistanceKm * 2) / Math.max(1.0, mileage)) * fuelPrice);
   } else if (['walking', 'cycling', 'bus', 'public_transport'].includes(mode)) {
     intercityTravelInr = 0;
   } else if (origin && dest && origin.toLowerCase() !== dest.toLowerCase()) {
@@ -151,7 +151,7 @@ export function calculatePricingEstimate(opts: {
     opts.budgetInr !== null && opts.budgetInr !== undefined ? opts.budgetInr - totalEstimatedInr : null;
 
   const modeNote = ['car', 'driving', 'bike'].includes(mode)
-    ? 'plus estimated fuel cost (tolls excluded).'
+    ? 'plus estimated round-trip fuel cost (tolls excluded).'
     : ['bus', 'public_transport'].includes(mode)
       ? 'live bus/train fares are not included because no transit fare API is connected.'
       : `travel mode: ${mode}.`;

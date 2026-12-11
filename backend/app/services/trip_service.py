@@ -74,11 +74,11 @@ def calculate_pricing_estimate(
     if mode in ("driving", "car") and route_distance_km and route_distance_km > 0:
         mileage = float(vehicle_mileage_kmpl or 15.0)
         fuel_price = float(fuel_price_inr or 102.0)
-        intercity_travel_inr = round((route_distance_km / max(1.0, mileage)) * fuel_price)
+        intercity_travel_inr = round(((route_distance_km * 2.0) / max(1.0, mileage)) * fuel_price)
     elif mode == "bike" and route_distance_km and route_distance_km > 0:
         mileage = float(vehicle_mileage_kmpl or 45.0)
         fuel_price = float(fuel_price_inr or 102.0)
-        intercity_travel_inr = round((route_distance_km / max(1.0, mileage)) * fuel_price)
+        intercity_travel_inr = round(((route_distance_km * 2.0) / max(1.0, mileage)) * fuel_price)
     elif mode in ("walking", "cycling", "bus", "public_transport"):
         intercity_travel_inr = 0
     elif origin and dest and origin.lower() != dest.lower():
@@ -131,7 +131,7 @@ def calculate_pricing_estimate(
         "fee_basis": (
             f"Estimated {pref_tier.lower()} rates ({dest_tier} tier): daily stay, food, local transit & entry fees, "
             + (
-                "plus estimated fuel cost (tolls excluded)."
+                "plus estimated round-trip fuel cost (tolls excluded)."
                 if mode in ("car", "driving", "bike")
                 else "live bus/train fares are not included because no transit fare API is connected."
                 if mode in ("bus", "public_transport")

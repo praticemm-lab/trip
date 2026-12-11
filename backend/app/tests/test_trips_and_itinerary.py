@@ -439,3 +439,20 @@ def test_travel_mode_and_route_distance_pricing():
 
     for tid in created_ids:
         client.delete(f"/api/v1/trips/{tid}", headers=headers)
+
+
+def test_round_trip_fuel_cost():
+    from app.services.trip_service import calculate_pricing_estimate
+
+    est = calculate_pricing_estimate(
+        days=3,
+        travellers_count=2,
+        destination="ACS College of Engineering",
+        origin_city="Subramanyapura",
+        travel_mode="bike",
+        route_distance_km=11.47,
+        vehicle_mileage_kmpl=45.0,
+        fuel_price_inr=102.0,
+    )
+    assert est["intercity_travel_inr"] == 52
+    assert "round-trip fuel" in est["fee_basis"]

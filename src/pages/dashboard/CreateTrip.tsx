@@ -742,7 +742,7 @@ export const CreateTrip: React.FC = () => {
                       dur: routeInfo?.total_duration_minutes ? formatDuration(routeInfo.total_duration_minutes) : '—',
                       cost:
                         routeInfo?.total_distance_km
-                          ? `${formatInr(Math.round((routeInfo.total_distance_km / Math.max(1, Number(carMileageKmpl) || 15)) * (Number(fuelPriceInr) || 102)))} fuel (tolls excluded)`
+                          ? `${formatInr(Math.round(((routeInfo.total_distance_km * 2) / Math.max(1, Number(carMileageKmpl) || 15)) * (Number(fuelPriceInr) || 102)))} fuel (round trip, tolls excluded)`
                           : 'Fuel estimate on route',
                     },
                     {
@@ -752,7 +752,7 @@ export const CreateTrip: React.FC = () => {
                       dur: routeInfo?.total_distance_km && routeInfo?.total_duration_minutes ? formatDuration(routeInfo.total_duration_minutes) : '—',
                       cost:
                         routeInfo?.total_distance_km
-                          ? `${formatInr(Math.round((routeInfo.total_distance_km / Math.max(1, Number(bikeMileageKmpl) || 45)) * (Number(fuelPriceInr) || 102)))} fuel`
+                          ? `${formatInr(Math.round(((routeInfo.total_distance_km * 2) / Math.max(1, Number(bikeMileageKmpl) || 45)) * (Number(fuelPriceInr) || 102)))} fuel (round trip, tolls excluded)`
                           : 'Fuel estimate on route',
                     },
                     {

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { authService } from '@/services/authService';
 import { tripService } from '@/services/tripService';
+import { calculatePricingEstimate } from '../../server/trips';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { Explore } from '@/pages/public/Explore';
 import { Login } from '@/pages/auth/Login';
@@ -162,5 +163,20 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     expect(screen.queryByText(/Daily Expenses/i)).not.toBeInTheDocument();
 
     estSpy.mockRestore();
+  });
+
+  it('calculates round-trip fuel cost in server/trips.ts (11.47 km, 45 km/L, Rs102 -> Rs52)', () => {
+    const est = calculatePricingEstimate({
+      days: 3,
+      travellersCount: 2,
+      destination: 'ACS College of Engineering',
+      originCity: 'Subramanyapura',
+      travelMode: 'bike',
+      routeDistanceKm: 11.47,
+      vehicleMileageKmpl: 45,
+      fuelPriceInr: 102,
+    });
+    expect(est.intercity_travel_inr).toBe(52);
+    expect(est.fee_basis).toMatch(/round-trip fuel/i);
   });
 });
