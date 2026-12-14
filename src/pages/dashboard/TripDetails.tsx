@@ -42,7 +42,7 @@ export const TripDetails: React.FC = () => {
   const [destInput, setDestInput] = useState('');
   const [destCoords, setDestCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [destSuggestions, setDestSuggestions] = useState<LocationSearchItem[]>([]);
-  const [travelMode, setTravelMode] = useState<'car' | 'bike' | 'bus' | 'public_transport' | 'driving' | 'walking' | 'cycling'>('car');
+  const [travelMode, setTravelMode] = useState<'car' | 'bike' | 'bus' | 'public_transport' | 'metro' | 'driving' | 'walking' | 'cycling'>('car');
   const [mileageKmpl, setMileageKmpl] = useState<string>('15');
   const [fuelPriceInr, setFuelPriceInr] = useState<string>('102');
   const [routeInfo, setRouteInfo] = useState<RouteResponse | null>(null);

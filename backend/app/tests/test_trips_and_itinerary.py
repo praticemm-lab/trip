@@ -434,7 +434,7 @@ def test_travel_mode_and_route_distance_pricing():
         results[mode] = data["pricing_breakdown"]["intercity_travel_inr"]
 
     assert results["walking"] == 0
-    assert results["bus"] == 1160
+    assert results["bus"] == 812
     assert results["car"] > results["bus"] > 0
 
     for tid in created_ids:
@@ -646,3 +646,40 @@ def test_local_day_trip_college_and_attraction_pricing_acceptance():
     assert multi_day["is_local_day_trip"] is False
     assert multi_day["stay_inr"] > 0
     assert multi_day["food_inr"] > 1000
+
+
+def test_karnataka_public_transport_and_metro_fares():
+    from app.config.karnataka_fares import KARNATAKA_FARES, estimate_metro_fare_per_person
+    from app.services.trip_service import calculate_pricing_estimate
+
+    assert KARNATAKA_FARES["lastUpdated"] == "12 Dec 2026"
+    assert "feb_2025" in KARNATAKA_FARES["metro"]["versions"]
+    assert "feb_2026_proposed" in KARNATAKA_FARES["metro"]["versions"]
+    assert estimate_metro_fare_per_person(14.5) == 60
+    assert estimate_metro_fare_per_person(16.98) == 70
+
+    # Bengaluru -> Mysuru (145 km), Public transport -> ~203 one-way per person (203 * 2 * 2 = 812 round trip for 2)
+    mysuru_bus = calculate_pricing_estimate(
+        days=2,
+        travellers_count=2,
+        destination="Mysuru",
+        origin_city="Bengaluru",
+        travel_mode="public_transport",
+        route_distance_km=145.0,
+    )
+    assert mysuru_bus["intercity_travel_inr"] == 812
+    assert mysuru_bus["local_transport_inr"] == 0
+
+    # Switching mode changes only travel-cost line on local day trip
+    metro_local = calculate_pricing_estimate(
+        days=1,
+        travellers_count=2,
+        destination="APS College Somanahalli",
+        origin_city="Subramanyapura",
+        travel_mode="metro",
+        route_distance_km=16.98,
+    )
+    assert metro_local["intercity_travel_inr"] == 70 * 2 * 2
+    assert metro_local["local_transport_inr"] == 0
+    assert metro_local["food_inr"] == 300
+    assert metro_local["entry_fees_inr"] == 0

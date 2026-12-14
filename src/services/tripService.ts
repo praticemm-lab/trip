@@ -30,7 +30,7 @@ export const tripService = {
     origin_city?: string;
     origin_latitude?: number;
     origin_longitude?: number;
-    travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'walking' | 'driving' | 'cycling';
+    travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'metro' | 'walking' | 'driving' | 'cycling';
     route_distance_km?: number;
     vehicle_mileage_kmpl?: number;
     fuel_price_inr?: number;
@@ -54,7 +54,7 @@ export const tripService = {
     days: number;
     travellers_count: number;
     origin_city?: string;
-    travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'walking' | 'driving' | 'cycling';
+    travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'metro' | 'walking' | 'driving' | 'cycling';
     route_distance_km?: number;
     vehicle_mileage_kmpl?: number;
     fuel_price_inr?: number;
@@ -84,7 +84,7 @@ export const tripService = {
       origin_city: string | null;
       origin_latitude: number | null;
       origin_longitude: number | null;
-      travel_mode: 'car' | 'bike' | 'bus' | 'public_transport' | 'walking' | 'driving' | 'cycling';
+      travel_mode: 'car' | 'bike' | 'bus' | 'public_transport' | 'metro' | 'walking' | 'driving' | 'cycling';
       route_distance_km: number | null;
       vehicle_mileage_kmpl: number | null;
       fuel_price_inr: number | null;

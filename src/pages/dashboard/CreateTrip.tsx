@@ -7,8 +7,14 @@ import { tripService } from '@/services/tripService';
 import { LocationSearchItem, PricingBreakdown, RouteResponse } from '@/types';
 import { INDIA_DESTINATIONS } from '@/utils/destinations';
 import { formatInr } from '@/utils/format';
+import {
+  KARNATAKA_FARES,
+  estimateMetroFarePerPerson,
+  estimatePublicTransportFarePerPerson,
+  isPointInBengaluru,
+} from '@/config/karnatakaFares';
 
-type CreateTravelMode = 'car' | 'bike' | 'bus' | 'public_transport' | 'walking';
+type CreateTravelMode = 'car' | 'bike' | 'public_transport' | 'metro' | 'walking';
 
 const STEPS = [
   '1. Starting Location',
@@ -196,6 +202,19 @@ export const CreateTrip: React.FC = () => {
 
   const isLocalRoute = Boolean(routeInfo?.total_distance_km != null && routeInfo.total_distance_km <= 50);
   const includeStay = includeStayOverride ?? !isLocalRoute;
+  const isMetroAvailable = useMemo(
+    () =>
+      Boolean(originCoords && destinationCoords) &&
+      isPointInBengaluru(originCity, originCoords) &&
+      isPointInBengaluru(destination, destinationCoords),
+    [originCity, originCoords, destination, destinationCoords]
+  );
+
+  useEffect(() => {
+    if (!isMetroAvailable && travelMode === 'metro') {
+      setTravelMode('car');
+    }
+  }, [isMetroAvailable, travelMode]);
 
   useEffect(() => {
     setIncludeStayOverride(null);
@@ -811,7 +830,7 @@ export const CreateTrip: React.FC = () => {
               <div className="text-muted" style={{ fontSize: '0.8125rem' }}>Calculating real road &amp; walking routes...</div>
             ) : !originCoords || !destinationCoords ? (
               <div className="text-muted" style={{ fontSize: '0.78rem' }}>
-                Select both Starting Location and Destination to calculate real road distance and compare Car, Bike, Bus, Public transport, and Walking.
+                Select both Starting Location and Destination to calculate real road distance and compare Car, Bike, Public transport, Metro, and Walking.
               </div>
             ) : null}
 
@@ -819,23 +838,28 @@ export const CreateTrip: React.FC = () => {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
               <span className="text-muted" style={{ fontSize: '0.78rem', marginRight: '0.25rem' }}>Travel mode:</span>
               {([
-                { id: 'car', label: 'Car' },
-                { id: 'bike', label: 'Bike' },
-                { id: 'bus', label: 'Bus' },
-                { id: 'walking', label: 'Walking' },
-              ] as Array<{ id: CreateTravelMode; label: string }>).map((m) => (
+                { id: 'car', label: 'Car', disabled: false },
+                { id: 'bike', label: 'Bike', disabled: false },
+                { id: 'public_transport', label: 'Public transport', disabled: false },
+                { id: 'metro', label: 'Metro', disabled: !isMetroAvailable },
+                { id: 'walking', label: 'Walking', disabled: false },
+              ] as Array<{ id: CreateTravelMode; label: string; disabled: boolean }>).map((m) => (
                 <button
                   key={m.id}
                   type="button"
+                  disabled={m.disabled}
+                  title={m.disabled ? 'Metro not available on this route' : undefined}
                   className={`btn btn-sm ${travelMode === m.id ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setTravelMode(m.id)}
+                  onClick={() => {
+                    if (!m.disabled) setTravelMode(m.id);
+                  }}
                 >
                   {m.label}
                 </button>
               ))}
             </div>
 
-            {/* MakeMyTrip-style 5-Mode Selector & Comparison Table */}
+            {/* 5-Mode Selector & Comparison Table */}
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                 <thead>
@@ -843,7 +867,7 @@ export const CreateTrip: React.FC = () => {
                     <th style={{ padding: '0.5rem 0.4rem' }}>Mode</th>
                     <th style={{ padding: '0.5rem 0.4rem' }}>Distance</th>
                     <th style={{ padding: '0.5rem 0.4rem' }}>Duration</th>
-                    <th style={{ padding: '0.5rem 0.4rem' }}>Estimated Travel Cost / Availability</th>
+                    <th style={{ padding: '0.5rem 0.4rem' }}>Estimated Travel Cost</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -851,42 +875,55 @@ export const CreateTrip: React.FC = () => {
                     {
                       id: 'car' as CreateTravelMode,
                       label: 'Car',
+                      disabled: false,
                       dist: routeInfo?.total_distance_km ? `${routeInfo.total_distance_km} km` : '—',
                       dur: routeInfo?.total_duration_minutes ? formatDuration(routeInfo.total_duration_minutes) : '—',
                       cost:
                         routeInfo?.total_distance_km
                           ? `${formatInr(Math.round(((routeInfo.total_distance_km * 2) / Math.max(1, Number(carMileageKmpl) || 15)) * (Number(fuelPriceInr) || 102)))} fuel (round trip, tolls excluded)`
-                          : 'Fuel estimate on route',
+                          : 'Estimated fare',
                     },
                     {
                       id: 'bike' as CreateTravelMode,
                       label: 'Bike',
+                      disabled: false,
                       dist: routeInfo?.total_distance_km ? `${routeInfo.total_distance_km} km` : '—',
                       dur: routeInfo?.total_distance_km && routeInfo?.total_duration_minutes ? formatDuration(routeInfo.total_duration_minutes) : '—',
                       cost:
                         routeInfo?.total_distance_km
                           ? `${formatInr(Math.round(((routeInfo.total_distance_km * 2) / Math.max(1, Number(bikeMileageKmpl) || 45)) * (Number(fuelPriceInr) || 102)))} fuel (round trip, tolls excluded)`
-                          : 'Fuel estimate on route',
-                    },
-                    {
-                      id: 'bus' as CreateTravelMode,
-                      label: 'Bus',
-                      dist: routeInfo?.total_distance_km ? `${routeInfo.total_distance_km} km` : '—',
-                      dur: routeInfo?.total_duration_minutes ? `~${formatDuration(Math.round(routeInfo.total_duration_minutes * 1.25))} road` : '—',
-                      cost: routeInfo?.total_distance_km
-                        ? `~${formatInr(Math.round(routeInfo.total_distance_km * 2 * 2 * travellersCount))} estimated (₹2/km/person; no live bus API)`
-                        : 'Estimated ₹2/km/person (no live bus API)',
+                          : 'Estimated fare',
                     },
                     {
                       id: 'public_transport' as CreateTravelMode,
                       label: 'Public transport',
-                      dist: 'N/A',
-                      dur: 'Depends on operator',
-                      cost: 'Live train/metro fares & schedules unavailable (no transit API connected)',
+                      disabled: false,
+                      dist: routeInfo?.total_distance_km ? `${routeInfo.total_distance_km} km` : '—',
+                      dur: routeInfo?.total_duration_minutes
+                        ? `~${formatDuration(Math.round(routeInfo.total_duration_minutes * ((routeInfo.total_distance_km || 0) <= 30 ? 1.4 : 1.2)))} (estimated)`
+                        : '—',
+                      cost: routeInfo?.total_distance_km
+                        ? `Estimated ${formatInr(estimatePublicTransportFarePerPerson(routeInfo.total_distance_km).oneWayInr)} per person (BMTC/KSRTC, rates from 4 Nov 2026)`
+                        : 'Estimated fare',
+                    },
+                    {
+                      id: 'metro' as CreateTravelMode,
+                      label: 'Metro',
+                      disabled: !isMetroAvailable,
+                      dist: isMetroAvailable && routeInfo?.total_distance_km ? `${routeInfo.total_distance_km} km` : '—',
+                      dur:
+                        isMetroAvailable && routeInfo?.total_duration_minutes
+                          ? `~${formatDuration(Math.max(10, Math.round(routeInfo.total_duration_minutes * 0.85)))} (estimated)`
+                          : '—',
+                      cost:
+                        isMetroAvailable && routeInfo?.total_distance_km
+                          ? `Estimated ${formatInr(estimateMetroFarePerPerson(routeInfo.total_distance_km))} per person · Estimated fare (Namma Metro)`
+                          : 'Metro not available on this route',
                     },
                     {
                       id: 'walking' as CreateTravelMode,
                       label: 'Walking',
+                      disabled: false,
                       ...formatWalkingEstimate(walkingRouteInfo?.total_distance_km ?? routeInfo?.total_distance_km),
                       cost: '₹0 fuel cost',
                     },
@@ -895,9 +932,12 @@ export const CreateTrip: React.FC = () => {
                     return (
                       <tr
                         key={row.id}
-                        onClick={() => setTravelMode(row.id)}
+                        onClick={() => {
+                          if (!row.disabled) setTravelMode(row.id);
+                        }}
                         style={{
-                          cursor: 'pointer',
+                          cursor: row.disabled ? 'not-allowed' : 'pointer',
+                          opacity: row.disabled ? 0.6 : 1,
                           borderBottom: '1px solid var(--color-border)',
                           backgroundColor: selected ? 'var(--color-accent-tint)' : 'transparent',
                         }}
@@ -907,7 +947,10 @@ export const CreateTrip: React.FC = () => {
                             type="radio"
                             name="create-travel-mode"
                             checked={selected}
-                            onChange={() => setTravelMode(row.id)}
+                            disabled={row.disabled}
+                            onChange={() => {
+                              if (!row.disabled) setTravelMode(row.id);
+                            }}
                             style={{ marginRight: '0.45rem', accentColor: 'var(--color-accent)' }}
                             aria-label={`Select ${row.label}`}
                           />
@@ -921,6 +964,12 @@ export const CreateTrip: React.FC = () => {
                   })}
                 </tbody>
               </table>
+            </div>
+
+            <div className="text-muted" style={{ fontSize: '0.73rem', display: 'grid', gap: '0.2rem' }}>
+              <div>Optional: {KARNATAKA_FARES.bmtc.shaktiNote}</div>
+              {isMetroAvailable && <div>Optional: {KARNATAKA_FARES.metro.smartCardNote}</div>}
+              <div>Fares last updated: {KARNATAKA_FARES.lastUpdated}</div>
             </div>
 
             {(travelMode === 'car' || travelMode === 'bike') && (
@@ -1150,11 +1199,13 @@ export const CreateTrip: React.FC = () => {
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>
-                  {travelMode === 'bus' || travelMode === 'public_transport'
-                    ? 'Bus / transit (round trip, estimated)'
-                    : travelMode === 'walking'
-                      ? 'Walking (round trip)'
-                      : `Route fuel (round trip · ${travelMode === 'bike' ? 'Bike' : 'Car'})`}
+                  {travelMode === 'metro'
+                    ? 'Travel (round trip, Metro)'
+                    : travelMode === 'public_transport'
+                      ? 'Travel (round trip, Public transport)'
+                      : travelMode === 'walking'
+                        ? 'Travel (round trip, Walking)'
+                        : `Travel (round trip, ${travelMode === 'bike' ? 'Bike' : 'Car'})`}
                 </span>
                 <span className="text-mono">{formatInr(estimate.intercity_travel_inr)}</span>
               </div>

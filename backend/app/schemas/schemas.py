@@ -207,7 +207,7 @@ class TripCreate(BaseModel):
     origin_city: Optional[str] = Field(default=None, max_length=120)
     origin_latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     origin_longitude: Optional[float] = Field(default=None, ge=-180, le=180)
-    travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "walking", "driving", "cycling"]] = "car"
+    travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "metro", "walking", "driving", "cycling"]] = "car"
     route_distance_km: Optional[float] = Field(default=None, ge=0)
     vehicle_mileage_kmpl: Optional[float] = Field(default=None, gt=0, le=200)
     fuel_price_inr: Optional[float] = Field(default=None, gt=0, le=500)
@@ -231,7 +231,7 @@ class TripUpdate(BaseModel):
     origin_city: Optional[str] = Field(default=None, max_length=120)
     origin_latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     origin_longitude: Optional[float] = Field(default=None, ge=-180, le=180)
-    travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "walking", "driving", "cycling"]] = None
+    travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "metro", "walking", "driving", "cycling"]] = None
     route_distance_km: Optional[float] = Field(default=None, ge=0)
     vehicle_mileage_kmpl: Optional[float] = Field(default=None, gt=0, le=200)
     fuel_price_inr: Optional[float] = Field(default=None, gt=0, le=500)
@@ -251,7 +251,7 @@ class TripEstimateRequest(BaseModel):
     days: int = Field(default=3, ge=1, le=21)
     travellers_count: int = Field(default=2, ge=1, le=20)
     origin_city: Optional[str] = Field(default=None, max_length=120)
-    travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "walking", "driving", "cycling"]] = "car"
+    travel_mode: Optional[Literal["car", "bike", "bus", "public_transport", "metro", "walking", "driving", "cycling"]] = "car"
     route_distance_km: Optional[float] = Field(default=None, ge=0)
     vehicle_mileage_kmpl: Optional[float] = Field(default=None, gt=0, le=200)
     fuel_price_inr: Optional[float] = Field(default=None, gt=0, le=500)

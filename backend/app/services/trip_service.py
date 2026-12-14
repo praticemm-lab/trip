@@ -6,6 +6,10 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config.karnataka_fares import (
+    estimate_metro_fare_per_person,
+    estimate_public_transport_fare_per_person,
+)
 from app.models.models import Notification, Place, Trip
 from app.schemas.schemas import PlaceCreate, TripCreate, TripUpdate
 from app.services.itinerary_service import reorganise_itinerary_for_duration
@@ -113,6 +117,9 @@ def calculate_pricing_estimate(
     origin = (origin_city or "").strip()
     dest = (destination or "").strip()
     mode = (travel_mode or "car").lower()
+    if mode in ("bus", "public_transport", "metro"):
+        local_transport_inr = 0
+
     if mode in ("driving", "car") and route_distance_km and route_distance_km > 0:
         mileage = float(vehicle_mileage_kmpl or 15.0)
         fuel_price = float(fuel_price_inr or 102.0)
@@ -122,8 +129,12 @@ def calculate_pricing_estimate(
         fuel_price = float(fuel_price_inr or 102.0)
         intercity_travel_inr = round(((route_distance_km * 2.0) / max(1.0, mileage)) * fuel_price)
     elif mode in ("bus", "public_transport") and route_distance_km and route_distance_km > 0:
-        intercity_travel_inr = round(route_distance_km * 2.0 * 2.0 * travellers)
-    elif mode in ("walking", "cycling", "bus", "public_transport"):
+        one_way_fare, _ = estimate_public_transport_fare_per_person(route_distance_km)
+        intercity_travel_inr = one_way_fare * travellers * 2
+    elif mode == "metro" and route_distance_km and route_distance_km > 0:
+        one_way_fare = estimate_metro_fare_per_person(route_distance_km)
+        intercity_travel_inr = one_way_fare * travellers * 2
+    elif mode in ("walking", "cycling", "bus", "public_transport", "metro"):
         intercity_travel_inr = 0
     elif origin and dest and origin.lower() != dest.lower() and not is_local_trip:
         intercity_travel_inr = round(travellers * 2400 * (1.2 if dest_factor > 1.1 else 1.0))
@@ -192,8 +203,10 @@ def calculate_pricing_estimate(
             + (
                 f"plus estimated round-trip {mode} fuel cost (tolls excluded)."
                 if mode in ("car", "driving", "bike")
-                else "plus estimated round-trip bus/transit fare (Rs 2/km per person, estimated; no live transit API)."
+                else "plus estimated round-trip fare (BMTC/KSRTC, rates from 4 Nov 2026)."
                 if mode in ("bus", "public_transport")
+                else "plus estimated round-trip fare (Namma Metro)."
+                if mode == "metro"
                 else f"travel mode: {mode}."
             )
         ),

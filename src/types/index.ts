@@ -128,7 +128,7 @@ export interface Trip {
   origin_city?: string | null;
   origin_latitude?: number | null;
   origin_longitude?: number | null;
-  travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'driving' | 'walking' | 'cycling' | null;
+  travel_mode?: 'car' | 'bike' | 'bus' | 'public_transport' | 'metro' | 'driving' | 'walking' | 'cycling' | null;
   route_distance_km?: number | null;
   vehicle_mileage_kmpl?: number | null;
   fuel_price_inr?: number | null;

@@ -1,4 +1,8 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  estimateMetroFarePerPerson,
+  estimatePublicTransportFarePerPerson,
+} from '../src/config/karnatakaFares';
 import { calculateRouteOsrm, geocodePlaceAccurate, haversineKm, searchLocationsIndia } from './locations';
 import { config } from './security';
 import { HttpError, ItineraryItemRecord, PlaceCategory, PlaceRecord, store, TripRecord, TripStatus } from './store';
@@ -159,6 +163,9 @@ export function calculatePricingEstimate(opts: {
   const origin = (opts.originCity || '').trim();
   const dest = (opts.destination || '').trim();
   const mode = (opts.travelMode || 'car').toLowerCase();
+  if (['bus', 'public_transport', 'metro'].includes(mode)) {
+    localTransportInr = 0;
+  }
   let intercityTravelInr = 0;
 
   if (['driving', 'car'].includes(mode) && opts.routeDistanceKm && opts.routeDistanceKm > 0) {
@@ -170,8 +177,12 @@ export function calculatePricingEstimate(opts: {
     const fuelPrice = Number(opts.fuelPriceInr || 102.0);
     intercityTravelInr = Math.round(((opts.routeDistanceKm * 2) / Math.max(1.0, mileage)) * fuelPrice);
   } else if (['bus', 'public_transport'].includes(mode) && opts.routeDistanceKm && opts.routeDistanceKm > 0) {
-    intercityTravelInr = Math.round(opts.routeDistanceKm * 2 * 2 * travellers);
-  } else if (['walking', 'cycling', 'bus', 'public_transport'].includes(mode)) {
+    const { oneWayInr } = estimatePublicTransportFarePerPerson(opts.routeDistanceKm);
+    intercityTravelInr = oneWayInr * travellers * 2;
+  } else if (mode === 'metro' && opts.routeDistanceKm && opts.routeDistanceKm > 0) {
+    const oneWayInr = estimateMetroFarePerPerson(opts.routeDistanceKm);
+    intercityTravelInr = oneWayInr * travellers * 2;
+  } else if (['walking', 'cycling', 'bus', 'public_transport', 'metro'].includes(mode)) {
     intercityTravelInr = 0;
   } else if (origin && dest && origin.toLowerCase() !== dest.toLowerCase() && !isLocalTrip) {
     intercityTravelInr = Math.round(travellers * 2400 * (destFactor > 1.1 ? 1.2 : 1.0));
@@ -214,8 +225,10 @@ export function calculatePricingEstimate(opts: {
   const modeNote = ['car', 'driving', 'bike'].includes(mode)
     ? `plus estimated round-trip ${mode} fuel cost (tolls excluded).`
     : ['bus', 'public_transport'].includes(mode)
-      ? 'plus estimated round-trip bus/transit fare (Rs 2/km per person, estimated; no live transit API).'
-      : `travel mode: ${mode}.`;
+      ? 'plus estimated round-trip fare (BMTC/KSRTC, rates from 4 Nov 2026).'
+      : mode === 'metro'
+        ? 'plus estimated round-trip fare (Namma Metro).'
+        : `travel mode: ${mode}.`;
 
   return {
     travellers_count: travellers,

@@ -1,6 +1,6 @@
 export type PlaceCategory = 'Landmark' | 'Food' | 'Museum' | 'Nature' | 'Market';
 export type TripStatus = 'upcoming' | 'draft' | 'completed';
-export type TravelMode = 'car' | 'bike' | 'bus' | 'public_transport' | 'walking' | 'driving' | 'cycling';
+export type TravelMode = 'car' | 'bike' | 'bus' | 'public_transport' | 'metro' | 'walking' | 'driving' | 'cycling';
 
 export class HttpError extends Error {
   status: number;

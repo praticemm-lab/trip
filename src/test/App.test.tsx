@@ -5,6 +5,11 @@ import { ApiError } from '@/api/client';
 import { authService } from '@/services/authService';
 import { tripService } from '@/services/tripService';
 import { calculatePricingEstimate } from '../../server/trips';
+import {
+  KARNATAKA_FARES,
+  estimateMetroFarePerPerson,
+  estimatePublicTransportFarePerPerson,
+} from '@/config/karnatakaFares';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { Explore } from '@/pages/public/Explore';
 import { Login } from '@/pages/auth/Login';
@@ -235,7 +240,7 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
     const destOpt = await screen.findByRole('option', { name: /APS College Somanahalli/i });
     fireEvent.mouseDown(destOpt);
 
-    await waitFor(() => expect(screen.getByText(/Route fuel \(round trip/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Travel \(round trip/i)).toBeInTheDocument());
     expect(screen.getByText('Stay')).toBeInTheDocument();
     expect(screen.getByText('Food')).toBeInTheDocument();
     expect(screen.getByText('Local transit')).toBeInTheDocument();
@@ -355,6 +360,70 @@ describe('RAAHI Public, Auth & Core Workflow Views', () => {
       routeDistanceKm: 12,
     });
     expect(attraction.entry_fees_inr).toBeGreaterThan(0);
+  });
+
+  it('validates Karnataka fare config, Metro availability, and mode order without no-API strings', async () => {
+    expect(KARNATAKA_FARES.lastUpdated).toBe('12 Dec 2026');
+    expect(KARNATAKA_FARES.metro.versions.feb_2025).toHaveLength(9);
+    expect(KARNATAKA_FARES.metro.versions.feb_2026_proposed).toHaveLength(9);
+    expect(estimateMetroFarePerPerson(14.5)).toBe(60);
+    expect(estimateMetroFarePerPerson(16.98)).toBe(70);
+    expect(estimatePublicTransportFarePerPerson(145).oneWayInr).toBe(203);
+
+    const searchSpy = vi.spyOn(tripService, 'searchLocations').mockResolvedValue([
+      {
+        name: 'Jaipur',
+        display_name: 'Jaipur, Rajasthan',
+        state: 'Rajasthan',
+        latitude: 26.9124,
+        longitude: 75.7873,
+        provider: 'OpenStreetMap Nominatim',
+      },
+      {
+        name: 'New Delhi',
+        display_name: 'New Delhi, Delhi (NCT)',
+        state: 'Delhi (NCT)',
+        latitude: 28.6139,
+        longitude: 77.209,
+        provider: 'OpenStreetMap Nominatim',
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <CreateTrip />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const bodyText = document.body.textContent || '';
+    expect(bodyText).not.toMatch(/no api|unavailable|depends on operator/i);
+
+    const modeRadios = screen.getAllByRole('radio');
+    expect(modeRadios.map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Select Car',
+      'Select Bike',
+      'Select Public transport',
+      'Select Metro',
+      'Select Walking',
+    ]);
+
+    // Jaipur -> Delhi disables Metro
+    const originInput = screen.getByPlaceholderText(/Search Indian city, locality, or landmark/i);
+    fireEvent.change(originInput, { target: { value: 'Jaipur' } });
+    fireEvent.click(screen.getByRole('button', { name: /Find origin/i }));
+    const originOpt = await screen.findByRole('button', { name: /Jaipur/i });
+    fireEvent.click(originOpt);
+
+    const destInput = screen.getByLabelText(/Where are you travelling to/i);
+    fireEvent.focus(destInput);
+    fireEvent.change(destInput, { target: { value: 'New Delhi' } });
+    const destOpt = await screen.findByRole('option', { name: /New Delhi/i });
+    fireEvent.mouseDown(destOpt);
+
+    expect(screen.getByRole('button', { name: 'Metro' })).toBeDisabled();
+    searchSpy.mockRestore();
   });
 
   it('lights up step 5 progress badge when route exists and highlights first incomplete step', () => {
